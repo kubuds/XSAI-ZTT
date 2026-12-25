@@ -127,6 +127,14 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   `D[i,j] = A[i,j+c]` / `A[i+c,j]`.
 - Gather, scatter, zip and unzip remain for the next permutation increment.
 
+## Permutation (gather/scatter)
+
+- `mcolgather.ew`, `mrowgather.ew`, `mcolscatadd.ew`, `mcolscatmax.ew`,
+  `mrowscatadd.ew` and `mrowscatmax.ew` are implemented for int32 tuples.
+- Gather uses the low 2 bits of each index element; higher bits never trap.
+- Scatter stages contributions in ascending row-major source order, starting
+  from the pre-instruction destination, including collisions.
+
 ## Next increments
 
 The planned sequence is documented in

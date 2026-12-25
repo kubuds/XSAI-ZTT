@@ -161,16 +161,29 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val isPermShift = isColShift || isRowShift
   val isPerm = isPermBcast || isPermShift
 
+  val isColGather = decoder.io.op === ZttOp.mcolgatherEw
+  val isRowGather = decoder.io.op === ZttOp.mrowgatherEw
+  val isColScatAdd = decoder.io.op === ZttOp.mcolscataddEw
+  val isColScatMax = decoder.io.op === ZttOp.mcolscatmaxEw
+  val isRowScatAdd = decoder.io.op === ZttOp.mrowscataddEw
+  val isRowScatMax = decoder.io.op === ZttOp.mrowscatmaxEw
+  val isGather = isColGather || isRowGather
+  val isScatter = isColScatAdd || isColScatMax || isRowScatAdd || isRowScatMax
+  val isColScatter = isColScatAdd || isColScatMax
+  val isScatAdd = isColScatAdd || isRowScatAdd
+  val isScatMax = isColScatMax || isRowScatMax
+  val isPerm2 = isGather || isScatter
+
   val transA = isMmulat || isMmulatNeg
   val transB = isMmulbt || isMmulbtNeg
   val neg = isMmulaccNeg || isMmulatNeg || isMmulbtNeg
-  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith || isReduce || isPerm
+  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith || isReduce || isPerm || isPerm2
 
   val mSrc1M = (is1D && !isScalar) || (isBitwise && !isX) ||
-    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX) || isReduce
-  val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB || isPerm
+    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX) || isReduce || isPerm2
+  val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB || isPerm || isPerm2
   val mDestM = is1D || isBitwise || isCompare || isMmovMA || isMmovMM ||
-    isMrowid || isMcolid || isMzeroM || isArith || isReduce || isPerm
+    isMrowid || isMcolid || isMzeroM || isArith || isReduce || isPerm || isPerm2
   val accDest = is2D || isMmovAM || isMzeroAcc
   val accSrc = isMmovMA
   val permIndexInvalid = isPermBcast && (io.rs1(31, 0) >= p.n.U)
@@ -220,9 +233,12 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   )
   val typesOkReduce = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md1) && io.md0 === io.md1
   val typesOkPerm = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md2) && io.md0 === io.md2
+  val typesOkPerm2 = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md1) &&
+    ZttType.isInt32(io.md2) && io.md0 === io.md1
   val supportedTuple = implemented && Mux(is2D, typesOk2D, Mux(isState, typesOkState,
     Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit,
-      Mux(isArith, typesOkArith, Mux(isReduce, typesOkReduce, Mux(isPerm, typesOkPerm, typesOk1D)))))))
+      Mux(isArith, typesOkArith, Mux(isReduce, typesOkReduce,
+        Mux(isPerm, typesOkPerm, Mux(isPerm2, typesOkPerm2, typesOk1D))))))))
 
   // ----- 1D elementwise -----
   val aVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
@@ -316,6 +332,33 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
 
   def max2Red(x: UInt, y: UInt): UInt = Mux(signedRed, Mux(x.asSInt >= y.asSInt, x, y), Mux(x >= y, x, y))
   def min2Red(x: UInt, y: UInt): UInt = Mux(signedRed, Mux(x.asSInt <= y.asSInt, x, y), Mux(x <= y, x, y))
+  def max2Perm(x: UInt, y: UInt, signed: Bool): UInt =
+    Mux(signed, Mux(x.asSInt >= y.asSInt, x, y), Mux(x >= y, x, y))
+  val signedPerm = ZttType.isSigned(io.md0)
+  val gatherResult = VecInit((0 until 16).map { i =>
+    val r = i / 4
+    val c = i % 4
+    val idx = bVec(i)(1, 0)
+    Mux(isColGather, aVec(Cat(r.U(2.W), idx)), aVec(Cat(idx, c.U(2.W))))
+  })
+  val scatterResult = VecInit((0 until 16).map { d =>
+    val dr = d / 4
+    val dc = d % 4
+    var v = oldDVec(d)
+    for (k <- 0 until 16) {
+      val sr = k / 4
+      val sc = k % 4
+      val idx = bVec(k)(1, 0)
+      val hit = Mux(isColScatter, (sr.U === dr.U) && (idx === dc.U), (sc.U === dc.U) && (idx === dr.U))
+      val cand = Mux(isScatAdd, (v + aVec(k))(31, 0), max2Perm(v, aVec(k), signedPerm))
+      v = Mux(hit, cand, v)
+    }
+    v
+  })
+  val resultPerm2 = VecInit((0 until 16).map { i =>
+    Mux(isGather, gatherResult(i), scatterResult(i))
+  })
+
   val resultPerm = VecInit((0 until 16).map { i =>
     val r = i / 4
     val c = i % 4
@@ -416,11 +459,12 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   io.mWriteData := Mux(is2D, 0.U, Mux(isState, stateMData,
     Mux(isCompare, resultCmp.asUInt, Mux(isBitwise, resultBit.asUInt,
       Mux(isArith, resultArith.asUInt, Mux(isReduce, resultReduce.asUInt,
-        Mux(isPerm, resultPerm.asUInt, result1D.asUInt)))))))
+        Mux(isPerm, resultPerm.asUInt, Mux(isPerm2, resultPerm2.asUInt, result1D.asUInt))))))))
   io.mWriteEn := io.owned && (
     (is1D && typesOk1D) || (isBitwise && typesOkBit) || (isCompare && typesOkCmp) ||
     (isState && mDestM && typesOkState) || (isArith && typesOkArith) ||
-    (isReduce && typesOkReduce) || (isPerm && typesOkPerm)
+    (isReduce && typesOkReduce) || (isPerm && typesOkPerm) ||
+    (isPerm2 && typesOkPerm2)
   ) && !indexInvalid
   io.accAddr := accIdx(p.accIdxWidth - 1, 0)
   io.accWriteData := Mux(is2D, result2D.asUInt, Mux(isMmovAM, io.mData0, 0.U))
