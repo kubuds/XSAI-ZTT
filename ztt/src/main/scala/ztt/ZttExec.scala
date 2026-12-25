@@ -116,17 +116,39 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val isMzeroM = decoder.io.op === ZttOp.mzero2dM
   val isMzeroAcc = decoder.io.op === ZttOp.mzero2dAcc
   val isState = isMmovAM || isMmovMA || isMmovMM || isMrowid || isMcolid || isMzeroM || isMzeroAcc
+  val isAbs = decoder.io.op === ZttOp.mabsEw
+  val isAbsDiff = decoder.io.op === ZttOp.mabsdiffEw || decoder.io.op === ZttOp.mabsdiffEwX
+  val isMean = decoder.io.op === ZttOp.mmeanEw || decoder.io.op === ZttOp.mmeanEwX
+  val isHdiff = decoder.io.op === ZttOp.mhdiffEw || decoder.io.op === ZttOp.mhdiffEwX
+  val isMax = decoder.io.op === ZttOp.mmaxEw || decoder.io.op === ZttOp.mmaxEwX
+  val isMin = decoder.io.op === ZttOp.mminEw || decoder.io.op === ZttOp.mminEwX
+  val isMul = decoder.io.op === ZttOp.mmulEw || decoder.io.op === ZttOp.mmulEwX
+  val isMulNeg = decoder.io.op === ZttOp.mmulnegEw || decoder.io.op === ZttOp.mmulnegEwX
+  val isMulAcc = decoder.io.op === ZttOp.mmulaccEw || decoder.io.op === ZttOp.mmulaccEwX
+  val isMulAccNeg = decoder.io.op === ZttOp.mmulaccnegEw || decoder.io.op === ZttOp.mmulaccnegEwX
+  val isMulAdd = decoder.io.op === ZttOp.mmuladdEw || decoder.io.op === ZttOp.mmuladdEwX
+  val isMulSub = decoder.io.op === ZttOp.mmulsubEw || decoder.io.op === ZttOp.mmulsubEwX
+  val isArithX = decoder.io.op === ZttOp.mabsdiffEwX || decoder.io.op === ZttOp.mmeanEwX ||
+    decoder.io.op === ZttOp.mhdiffEwX || decoder.io.op === ZttOp.mmaxEwX ||
+    decoder.io.op === ZttOp.mminEwX || decoder.io.op === ZttOp.mmulEwX ||
+    decoder.io.op === ZttOp.mmulnegEwX || decoder.io.op === ZttOp.mmulaccEwX ||
+    decoder.io.op === ZttOp.mmulaccnegEwX || decoder.io.op === ZttOp.mmuladdEwX ||
+    decoder.io.op === ZttOp.mmulsubEwX
+  val isArith = isAbs || isAbsDiff || isMean || isHdiff || isMax || isMin || isMul ||
+    isMulNeg || isMulAcc || isMulAccNeg || isMulAdd || isMulSub
+  val isArithWithB = isAbsDiff || isMean || isHdiff || isMax || isMin || isMul ||
+    isMulNeg || isMulAcc || isMulAccNeg || isMulAdd || isMulSub
 
   val transA = isMmulat || isMmulatNeg
   val transB = isMmulbt || isMmulbtNeg
   val neg = isMmulaccNeg || isMmulatNeg || isMmulbtNeg
-  val implemented = is1D || is2D || isBitwise || isCompare || isState
+  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith
 
   val mSrc1M = (is1D && !isScalar) || (isBitwise && !isX) ||
-    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM
-  val mSrc2M = is1D || isBitwise || isCompare || is2D
+    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX)
+  val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB
   val mDestM = is1D || isBitwise || isCompare || isMmovMA || isMmovMM ||
-    isMrowid || isMcolid || isMzeroM
+    isMrowid || isMcolid || isMzeroM || isArith
   val accDest = is2D || isMmovAM || isMzeroAcc
   val accSrc = isMmovMA
   val indexInvalid =
@@ -166,8 +188,15 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     (isMrowid || isMcolid || isMzeroM) -> ZttType.isInt32(io.md0),
     isMzeroAcc -> ZttType.isInt32(io.adType)
   ))
+  val arithAType = Mux(isArithX, io.amestype, io.md1)
+  val typesOkArith = Mux(
+    isAbs,
+    ZttType.isInt32(io.md0) && ZttType.isInt32(io.md1) && io.md0 === io.md1,
+    ZttType.isInt32(io.md0) && ZttType.isInt32(io.md2) && ZttType.isInt32(arithAType) &&
+      io.md0 === io.md2 && io.md0 === arithAType
+  )
   val supportedTuple = implemented && Mux(is2D, typesOk2D, Mux(isState, typesOkState,
-    Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit, typesOk1D))))
+    Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit, Mux(isArith, typesOkArith, typesOk1D)))))
 
   // ----- 1D elementwise -----
   val aVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
@@ -241,6 +270,56 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     bitRes(31, 0)
   })
 
+  val signedArith = ZttType.isSigned(io.md0)
+  def ext32(x: UInt, signed: Bool): UInt =
+    Mux(signed, Cat(Fill(32, x(31)), x), Cat(0.U(32.W), x))
+  def abs64(x: UInt): UInt = Mux(x.asSInt < 0.S, 0.U(64.W) - x, x)
+  def roundDiv2(v: SInt, mode: UInt): UInt = {
+    val q = (v >> 1).asUInt
+    val rr = v(0).asUInt
+    val rne = (v(0) && v(1)).asUInt
+    val out = MuxCase(q, Seq(
+      (mode === 0.U) -> (q + rr),
+      (mode === 1.U) -> (q + rne),
+      (mode === 2.U) -> q,
+      (mode === 3.U) -> (q | rr)
+    ))
+    out(31, 0)
+  }
+
+  val resultArith = VecInit((0 until 16).map { i =>
+    val av = Mux(isArithX, scalar, aVec(i))
+    val bv = bVec(i)
+    val dv = oldDVec(i)
+    val ae = ext32(av, signedArith)
+    val be = ext32(bv, signedArith)
+    val de = ext32(dv, signedArith)
+    val prod = av * bv
+    val prodBD = bv * dv
+    val absA = Mux(signedArith && av(31), 0.U(64.W) - ae, ae)
+    val absDiff = abs64(be - ae)
+    val meanV = (ae + be).asSInt
+    val hdiffV = (be - ae).asSInt
+    val rmode = io.md0(28, 27)
+    val maxCmp = Mux(signedArith, av.asSInt >= bv.asSInt, av >= bv)
+    val minCmp = Mux(signedArith, av.asSInt <= bv.asSInt, av <= bv)
+    val res = MuxCase(0.U(32.W), Seq(
+      isAbs -> absA(31, 0),
+      isAbsDiff -> absDiff(31, 0),
+      isMean -> roundDiv2(meanV, rmode),
+      isHdiff -> roundDiv2(hdiffV, rmode),
+      isMax -> Mux(maxCmp, av, bv),
+      isMin -> Mux(minCmp, av, bv),
+      isMul -> prod(31, 0),
+      isMulNeg -> (0.U(64.W) - prod)(31, 0),
+      isMulAcc -> (de + prod)(31, 0),
+      isMulAccNeg -> (de - prod)(31, 0),
+      isMulAdd -> (ae + prodBD)(31, 0),
+      isMulSub -> (ae - prodBD)(31, 0)
+    ))
+    res
+  })
+
   io.mReadAddr0 := Mux(mSrc1M, ms1, ms2)
   io.mReadAddr1 := ms2
   io.mReadAddr2 := md
@@ -258,10 +337,11 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     isMzeroM -> 0.U(p.mWidth.W)
   ))
   io.mWriteData := Mux(is2D, 0.U, Mux(isState, stateMData,
-    Mux(isCompare, resultCmp.asUInt, Mux(isBitwise, resultBit.asUInt, result1D.asUInt))))
+    Mux(isCompare, resultCmp.asUInt, Mux(isBitwise, resultBit.asUInt,
+      Mux(isArith, resultArith.asUInt, result1D.asUInt)))))
   io.mWriteEn := io.owned && (
     (is1D && typesOk1D) || (isBitwise && typesOkBit) || (isCompare && typesOkCmp) ||
-    (isState && mDestM && typesOkState)
+    (isState && mDestM && typesOkState) || (isArith && typesOkArith)
   ) && !indexInvalid
   io.accAddr := accIdx(p.accIdxWidth - 1, 0)
   io.accWriteData := Mux(is2D, result2D.asUInt, Mux(isMmovAM, io.mData0, 0.U))

@@ -97,6 +97,18 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - A third M read port is connected through `ZttCore` for pre-instruction
   destination reads.
 
+## Integer arithmetic
+
+- The integer elementwise arithmetic set is implemented for int32 tuples:
+  absolute value, absolute difference, mean, half-difference, min/max,
+  multiply, negate-multiply, multiply-accumulate, multiply-add, multiply-sub,
+  plus the original add/sub and scalar forms.
+- `mmean`/`mhdiff` use the destination datatype's rounding mode.  The
+  implementation derives the integer rounding behavior from the descriptor.
+- `mmulacc`/`mmuladd`/`mmulsub` use the pre-instruction destination, supplied
+  by the third M read port.
+- `mfrint*` remains FP-only and is not enabled for the integer-only baseline.
+
 ## Next increments
 
 The planned sequence is documented in
