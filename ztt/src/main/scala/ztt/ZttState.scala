@@ -79,6 +79,9 @@ class ZttState(val p: ZttParams = ZttParams()) extends Module {
     val mWriteEn = Input(Bool())
     val mWriteAddr = Input(UInt(p.mIdxWidth.W))
     val mWriteData = Input(UInt(p.mWidth.W))
+    val mWriteEn1 = Input(Bool())
+    val mWriteAddr1 = Input(UInt(p.mIdxWidth.W))
+    val mWriteData1 = Input(UInt(p.mWidth.W))
     val accReadAddr = Input(UInt(p.accIdxWidth.W))
     val accReadData = Output(UInt(p.accWidth.W))
     val adReadData = Output(UInt(32.W))
@@ -269,6 +272,7 @@ class ZttState(val p: ZttParams = ZttParams()) extends Module {
     }
 
     when(io.msNonOff && owned && io.mWriteEn) { mRegs(io.mWriteAddr) := io.mWriteData }
+    when(io.msNonOff && owned && io.mWriteEn1) { mRegs(io.mWriteAddr1) := io.mWriteData1 }
     when(io.msNonOff && owned && io.accWriteEn) { accRegs(io.accWriteAddr) := io.accWriteData }
     when(setUn || (io.msNonOff && owned && io.unSet)) { un := true.B }
 

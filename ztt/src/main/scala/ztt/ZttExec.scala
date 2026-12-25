@@ -51,6 +51,9 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     val mWriteEn = Output(Bool())
     val mWriteAddr = Output(UInt(p.mIdxWidth.W))
     val mWriteData = Output(UInt(p.mWidth.W))
+    val mWriteEn1 = Output(Bool())
+    val mWriteAddr1 = Output(UInt(p.mIdxWidth.W))
+    val mWriteData1 = Output(UInt(p.mWidth.W))
     val accWen = Output(Bool())
     val accAddr = Output(UInt(p.accIdxWidth.W))
     val accWriteData = Output(UInt(p.accWidth.W))
@@ -174,25 +177,32 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val isScatMax = isColScatMax || isRowScatMax
   val isPerm2 = isGather || isScatter
 
+  val isColZip = decoder.io.op === ZttOp.mcolzipEw
+  val isColUnzip = decoder.io.op === ZttOp.mcolunzipEw
+  val isRowZip = decoder.io.op === ZttOp.mrowzipEw
+  val isRowUnzip = decoder.io.op === ZttOp.mrowunzipEw
+  val isZip = isColZip || isColUnzip || isRowZip || isRowUnzip
+
   val transA = isMmulat || isMmulatNeg
   val transB = isMmulbt || isMmulbtNeg
   val neg = isMmulaccNeg || isMmulatNeg || isMmulbtNeg
-  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith || isReduce || isPerm || isPerm2
+  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith || isReduce || isPerm || isPerm2 || isZip
 
   val mSrc1M = (is1D && !isScalar) || (isBitwise && !isX) ||
-    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX) || isReduce || isPerm2
-  val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB || isPerm || isPerm2
+    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX) || isReduce || isPerm2 || isZip
+  val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB || isPerm || isPerm2 || isZip
   val mDestM = is1D || isBitwise || isCompare || isMmovMA || isMmovMM ||
     isMrowid || isMcolid || isMzeroM || isArith || isReduce || isPerm || isPerm2
   val accDest = is2D || isMmovAM || isMzeroAcc
   val accSrc = isMmovMA
   val permIndexInvalid = isPermBcast && (io.rs1(31, 0) >= p.n.U)
+  val zipIndexInvalid = isZip && (ms1 === ms2)
   val indexInvalid =
     (mSrc1M && ms1 >= p.numM.U) ||
     (mSrc2M && ms2 >= p.numM.U) ||
     (mDestM && md >= p.numM.U) ||
     (accDest && md >= p.numAcc.U) ||
-    (accSrc && ms1 >= p.numAcc.U) || permIndexInvalid
+    (accSrc && ms1 >= p.numAcc.U) || permIndexInvalid || zipIndexInvalid
 
   // 1D type tuple: M destination, M or scalar sources.
   val destOk1D = ZttType.isInt32(io.md0)
@@ -235,10 +245,12 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val typesOkPerm = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md2) && io.md0 === io.md2
   val typesOkPerm2 = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md1) &&
     ZttType.isInt32(io.md2) && io.md0 === io.md1
+  val typesOkZip = ZttType.isInt32(io.md1) && ZttType.isInt32(io.md2) && io.md1 === io.md2
   val supportedTuple = implemented && Mux(is2D, typesOk2D, Mux(isState, typesOkState,
     Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit,
       Mux(isArith, typesOkArith, Mux(isReduce, typesOkReduce,
-        Mux(isPerm, typesOkPerm, Mux(isPerm2, typesOkPerm2, typesOk1D))))))))
+        Mux(isPerm, typesOkPerm, Mux(isPerm2, typesOkPerm2,
+          Mux(isZip, typesOkZip, typesOk1D)))))))))
 
   // ----- 1D elementwise -----
   val aVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
@@ -335,6 +347,31 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   def max2Perm(x: UInt, y: UInt, signed: Bool): UInt =
     Mux(signed, Mux(x.asSInt >= y.asSInt, x, y), Mux(x >= y, x, y))
   val signedPerm = ZttType.isSigned(io.md0)
+  val zipResult0 = VecInit((0 until 16).map { i =>
+    val r = i / 4
+    val c = i % 4
+    val v = Mux(isColZip,
+      (if (c % 2 == 0) aVec(r * 4 + c / 2) else bVec(r * 4 + (c - 1) / 2)),
+      Mux(isRowZip,
+        (if (r % 2 == 0) aVec((r / 2) * 4 + c) else bVec(((r - 1) / 2) * 4 + c)),
+        Mux(isColUnzip,
+          (if (c < 2) aVec(r * 4 + 2 * c) else bVec(r * 4 + 2 * (c - 2))),
+          (if (r < 2) aVec(2 * r * 4 + c) else bVec(2 * (r - 2) * 4 + c)))))
+    v
+  })
+  val zipResult1 = VecInit((0 until 16).map { i =>
+    val r = i / 4
+    val c = i % 4
+    val v = Mux(isColZip,
+      (if (c % 2 == 0) aVec(r * 4 + 2 + c / 2) else bVec(r * 4 + 2 + (c - 1) / 2)),
+      Mux(isRowZip,
+        (if (r % 2 == 0) aVec((2 + r / 2) * 4 + c) else bVec((2 + (r - 1) / 2) * 4 + c)),
+        Mux(isColUnzip,
+          (if (c < 2) aVec(r * 4 + 2 * c + 1) else bVec(r * 4 + 2 * (c - 2) + 1)),
+          (if (r < 2) aVec((2 * r + 1) * 4 + c) else bVec((2 * (r - 2) + 1) * 4 + c)))))
+    v
+  })
+
   val gatherResult = VecInit((0 until 16).map { i =>
     val r = i / 4
     val c = i % 4
@@ -448,7 +485,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   io.mdReadAddr2 := ms2
   io.accReadAddr := Mux(isMmovMA, ms1(p.accIdxWidth - 1, 0),
     Mux(is2D || isMmovAM || isMzeroAcc, accIdx(p.accIdxWidth - 1, 0), 0.U))
-  io.mWriteAddr := md
+  io.mWriteAddr := Mux(isZip, ms1, md)
   val stateMData = MuxCase(0.U(p.mWidth.W), Seq(
     isMmovMA -> io.accData,
     isMmovMM -> io.mData0,
@@ -459,13 +496,17 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   io.mWriteData := Mux(is2D, 0.U, Mux(isState, stateMData,
     Mux(isCompare, resultCmp.asUInt, Mux(isBitwise, resultBit.asUInt,
       Mux(isArith, resultArith.asUInt, Mux(isReduce, resultReduce.asUInt,
-        Mux(isPerm, resultPerm.asUInt, Mux(isPerm2, resultPerm2.asUInt, result1D.asUInt))))))))
+        Mux(isPerm, resultPerm.asUInt, Mux(isPerm2, resultPerm2.asUInt,
+          Mux(isZip, zipResult0.asUInt, result1D.asUInt)))))))))
   io.mWriteEn := io.owned && (
     (is1D && typesOk1D) || (isBitwise && typesOkBit) || (isCompare && typesOkCmp) ||
     (isState && mDestM && typesOkState) || (isArith && typesOkArith) ||
     (isReduce && typesOkReduce) || (isPerm && typesOkPerm) ||
-    (isPerm2 && typesOkPerm2)
+    (isPerm2 && typesOkPerm2) || (isZip && typesOkZip)
   ) && !indexInvalid
+  io.mWriteEn1 := io.owned && isZip && typesOkZip && !indexInvalid
+  io.mWriteAddr1 := ms2
+  io.mWriteData1 := zipResult1.asUInt
   io.accAddr := accIdx(p.accIdxWidth - 1, 0)
   io.accWriteData := Mux(is2D, result2D.asUInt, Mux(isMmovAM, io.mData0, 0.U))
   io.accWen := io.owned && ((is2D && typesOk2D) || (isMmovAM && typesOkState) || (isMzeroAcc && typesOkState)) && !indexInvalid

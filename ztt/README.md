@@ -135,6 +135,16 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - Scatter stages contributions in ascending row-major source order, starting
   from the pre-instruction destination, including collisions.
 
+## Permutation complete
+
+- `mcolzip.ew`, `mcolunzip.ew`, `mrowzip.ew` and `mrowunzip.ew` are
+  implemented for int32 tuples, completing all 14 permutation instructions.
+- Zip/unzip are dual-destination operations; a second M write port was added
+  to `ZttExec`, `ZttCore` and `ZttState`.
+- Equal `ms1`/`ms2` operands raise an illegal-instruction exception; differing
+  datatypes set `UN` without writes.
+- Byte-for-byte element movement preserves raw 32-bit payloads.
+
 ## Next increments
 
 The planned sequence is documented in
