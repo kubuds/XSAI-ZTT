@@ -145,6 +145,20 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   datatypes set `UN` without writes.
 - Byte-for-byte element movement preserves raw 32-bit payloads.
 
+## Memory subsystem (first slice)
+
+- A standalone `ZttMem` unit implements all ten int32 memory encodings:
+  `mls.1r`, `mls.rm`, `mls.cm`, `mls.st`, `mls.tst` and their `mss.*`
+  counterparts.
+- Addresses follow the v0.6 common memory contract for row-major,
+  column-major, strided-row and transposed-strided layouts.  `1r` ignores
+  the datatype and uses 32-bit elements.
+- Base addresses must be 4-byte aligned; unsupported types set `UN`.
+- The first interface is a single-beat zero-latency request port, not an LSU
+  adapter: translation, protection, access faults, multi-cycle responses and
+  ordering are still outstanding.
+- A dedicated `mWriteEn/mWriteAddr/mWriteData` result port feeds M on loads.
+
 ## Next increments
 
 The planned sequence is documented in
