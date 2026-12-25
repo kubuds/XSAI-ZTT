@@ -89,6 +89,29 @@ class ZttExecTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "bitwise and shift instructions" should "operate on int32 elements" in {
+    test(new ZttExec) { dut =>
+      val a = (0 until 16).map(i => BigInt(0x80000000L) | BigInt(i))
+      val b = (0 until 16).map(i => BigInt(i % 8))
+      setup(dut, a, b, 0)
+      val andE = ZttDecode.byName("mand.ew")
+      dut.io.instr.poke((andE.value | (BigInt(1) << 20) | (BigInt(0) << 15) | (BigInt(2) << 7)).U)
+      dut.io.mWriteData.expect(pack(a.zip(b).map { case (x, y) => x & y }).U(512.W))
+
+      val sllE = ZttDecode.byName("msll.ew")
+      dut.io.instr.poke((sllE.value | (BigInt(1) << 20) | (BigInt(0) << 15) | (BigInt(2) << 7)).U)
+      dut.io.mWriteData.expect(pack(a.zip(b).map { case (x, y) => (x << y.toInt) & BigInt(0xffffffffL) }).U(512.W))
+
+      val sraE = ZttDecode.byName("msra.ew")
+      dut.io.instr.poke((sraE.value | (BigInt(1) << 20) | (BigInt(0) << 15) | (BigInt(2) << 7)).U)
+      def sra(x: BigInt, n: Int): BigInt = {
+        val signed = if (x.testBit(31)) x - (BigInt(1) << 32) else x
+        (signed >> n) & BigInt(0xffffffffL)
+      }
+      dut.io.mWriteData.expect(pack(a.zip(b).map { case (x, y) => sra(x, y.toInt) }).U(512.W))
+    }
+  }
+
   "FP32 tuple" should "set UN and not write" in {
     test(new ZttExec) { dut =>
       val a = Seq.fill(16)(BigInt(1))

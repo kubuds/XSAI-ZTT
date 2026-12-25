@@ -71,6 +71,16 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   deterministic order per spec.
 - A direct ALU test checks the 4x4 result against a Scala reference.
 
+## Bitwise and shift execution
+
+- All 16 bitwise/shift instructions at `.ew`/`.ew.x` are implemented for
+  32-bit integer tuples: and/and-not/or/or-not/xor plus logical and arithmetic
+  shifts.
+- `.x` shifts use the GPR scalar as the control amount and ignore `amestype`;
+  `.x` logical operations take their scalar datatype from `amestype`.
+- Shift results are explicitly truncated to the 32-bit element width after
+  the Chisel dynamic-shift width extension.
+
 ## Next increments
 
 The planned sequence is documented in
