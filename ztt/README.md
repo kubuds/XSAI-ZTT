@@ -213,6 +213,16 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - `mldexpacc.ew`, `mldexpacc.ew.x` and `mrdexpacc.ew` still need an FP32 add
   path.
 
+## FP32 ldexp accumulate
+
+- `mldexpacc.ew`, `mldexpacc.ew.x` and `mrdexpacc.ew` are implemented.
+- They reuse the ldexp scaler and add the scaled value to the old
+  destination through HardFloat's combinational `AddRecFN` (RNE).
+- The ztt build now includes the repository's HardFloat source tree.
+- Remaining math entries: mcos, mexp2, mlog2, mlog2sub(+.x), mrec, mrsqrt,
+  msin, msqrt, msublog2(+.x), mtanh. `mpack`/`munpack` still need packed
+  datatypes.
+
 ## Next increments
 
 The planned sequence is documented in

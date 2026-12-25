@@ -4,7 +4,7 @@ val ws = os.Path(sys.env("MILL_WORKSPACE_ROOT"))
 
 object ztt extends ScalaModule {
   override def millSourcePath = ws
-  override def sources = T.sources(ws / "src" / "main" / "scala")
+  override def sources = T.sources(ws / "src" / "main" / "scala", ws / ".." / "rocket-chip" / "hardfloat" / "hardfloat" / "src" / "main" / "scala")
 
   def scalaVersion = "2.13.15"
 
