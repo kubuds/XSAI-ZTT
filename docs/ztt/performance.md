@@ -50,8 +50,10 @@ claim about XSAI's eventual LSU latency.
   Ztt RTL subproject plus a wrapper.
 - Memory has no translation, protection, access-fault, multi-cycle response or
   ordering support.
-- Only int32 non-packed datatypes are implemented. FP32, int8/16/64, packed
-  datatypes and the Elementwise Math instructions remain.
+- The implemented datatype baseline includes int32, packed int8/int16 for
+  mpack/munpack, and FP32 for mfrint/mldexp/mrdexp plus their accumulate
+  forms. General FP32 arithmetic/matrix/math, int64 and the remaining
+  Elementwise Math instructions are still open.
 - Performance numbers are an instruction/beat model, not measured on the full
   XSAI core. A final evaluation needs a real XSAI harness and representative
   workloads.
