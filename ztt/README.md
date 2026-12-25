@@ -54,6 +54,13 @@ CSR ownership rules.  It is expected to report all tests passed.
   descriptors, plus an M write port and an UN-set input.
 - FP32 and unimplemented operation/datatype tuples set `UN` and do not write.
 
+## Integration wrapper
+
+`ZttCore` connects `ZttState`, `ZttDecoder` and `ZttExec` for the implemented
+integer instructions.  The command path remains separate from the raw
+instruction path.  A directed end-to-end test sets types via `msettyp`, seeds
+M registers, executes `madd.ew`, and checks the write back into M2.
+
 ## Next increments
 
 The planned sequence is documented in
