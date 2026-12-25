@@ -1,0 +1,54 @@
+# Ztt v0.6 IP (initial slice)
+
+This subproject is the isolated, unit-testable home for the Ztt v0.6
+implementation in this XiangShan repository.  It is intentionally not wired
+into the XSAI decode/issue pipeline yet; that is a later integration step.
+
+## Current configuration
+
+| Parameter | Value |
+|---|---|
+| `N = sqrt(AME_NELEM)` | 4 |
+| `AME_NELEM` | 16 |
+| `AME_UNIT_DATATYPE_SIZE` | 32 |
+| `AME_NUM_M_REGS` | 16 |
+| `AME_NUM_ACC_REGS` | 4 |
+| Supported datatypes (initial) | int32, uint32, FP32 |
+
+The initial datatype set is 32-bit only.  This deliberately avoids pack/group
+formation for 8/16/64-bit types until the 32-bit execution path is complete.
+Unsupported operation/datatype tuples must follow v0.6: set
+`amestatus.UN`, leave destinations unchanged, and do not raise an exception.
+
+## Implemented in the current commit
+
+- `ZttState`: 16 M registers, 4 Acc registers, Md/Ad sidecars, seven AME CSRs.
+- `ame.acquire`/`ame.release`: ownership binding, descriptor validation,
+  BAD_DESC/GRANTED status, initial-state binding, and `msInit` pulse.
+- `msettyp`/`asettyp`/`mgettyp`/`agettyp`: supported type acceptance,
+  raw-bit clearing, and sticky `UN` on unsupported tuples.
+- `mzero.2d.m`/`mzero.2d.acc` for supported datatypes.
+- CSR access rules from `state.adoc`/`backend_management.adoc`: MS Off
+  rejection, ownership checks, read-only capability CSRs, and writable
+  context CSRs.
+- A temporary debug port used only by unit tests; the integration will tie it
+  off.
+
+## Running the tests
+
+From this directory, with Mill and Verilator on `PATH`:
+
+```bash
+mill -i ztt.test
+```
+
+The current test suite covers reset/privilege gates, acquire descriptor
+validation, initial-state binding, `msettyp` clearing and `UN`, `mzero`, and
+CSR ownership rules.  It is expected to report all tests passed.
+
+## Next increments
+
+The planned sequence is documented in
+`docs/ztt/implementation-plan.md`: decoder, integer ALU, memory, 2D matrix
+operations, FP32, wider datatypes, then XiangShan integration and performance
+evaluation.
