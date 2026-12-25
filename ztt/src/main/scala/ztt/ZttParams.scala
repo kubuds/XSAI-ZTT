@@ -83,6 +83,7 @@ object ZttType {
   def isSupportedValue(t: UInt): Bool = isSupported(t)
 
   def isFloat(t: UInt): Bool = t(8) === 1.U
+  def isFP32(t: UInt): Bool = isFloat(t) && isSupported(t)
   def isSigned(t: UInt): Bool = t(30) === 1.U
   def sizeBits(t: UInt): UInt = t(7, 0)
 }

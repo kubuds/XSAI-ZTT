@@ -193,6 +193,16 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   scalar RV64GC baseline.  This is an IP-level estimate, not a full XSAI
   benchmark.
 
+## FP32 rounding
+
+- `mfrintm.ew`, `mfrintn.ew`, `mfrintp.ew` and `mfrintz.ew` are implemented
+  for FP32 source/destination tuples.
+- The unit uses a bit-level IEEE-754 FP32 path: special values and signed zero
+  are preserved, fractional bits are rounded toward -inf, nearest-even, +inf
+  or zero, and the rounded integral magnitude is normalized back to FP32.
+- This is the first FP32 datatype support in the prototype; general FP32
+  arithmetic and the Elementwise Math group remain.
+
 ## Next increments
 
 The planned sequence is documented in
