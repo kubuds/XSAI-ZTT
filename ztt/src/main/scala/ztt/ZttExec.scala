@@ -709,7 +709,8 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     (isReduce && typesOkReduce) || (isPerm && typesOkPerm) ||
     (isPerm2 && typesOkPerm2) || (isZip && typesOkZip) ||
     (isMmoveMX) || ((isMbcast || isMconv) && typesOkMove) || (isFrint && typesOkFrint) ||
-    (isScale && typesOkScale) || (isScaleAcc && typesOkScaleAcc) || (isPackUnpack && typesOkPack)
+    (isScale && typesOkScale) || (isScaleAcc && typesOkScaleAcc) ||
+    (isPackUnpack && typesOkPack)
   ) && !indexInvalid
   io.mWriteEn1 := io.owned && isZip && typesOkZip && !indexInvalid
   io.mWriteAddr1 := ms2

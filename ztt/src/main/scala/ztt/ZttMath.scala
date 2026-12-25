@@ -43,7 +43,7 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
     val unSet = Output(Bool())
   })
 
-  private val idle :: issue :: waitResult :: doneState :: Nil = Enum(4)
+  private val idle :: issue :: waitResult :: exp2State :: doneState :: Nil = Enum(5)
   val state = RegInit(idle)
   val elem = RegInit(0.U(4.W))
   val buf = RegInit(VecInit(Seq.fill(16)(0.U(32.W))))
@@ -60,9 +60,10 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   decoder.io.instr := io.instr
 
   val isRecNow = decoder.io.op === ZttOp.mrecEw
+  val isMexp2Now = decoder.io.op === ZttOp.mexp2Ew
   val isSqrtNow = decoder.io.op === ZttOp.msqrtEw
   val isRsqrtNow = decoder.io.op === ZttOp.mrsqrtEw
-  val isMathNow = isRecNow || isSqrtNow || isRsqrtNow
+  val isMathNow = isRecNow || isSqrtNow || isRsqrtNow || isMexp2Now
   val mIdxNow = decoder.io.instr(11, 7)
 
   val badOp = !decoder.io.legal || !isMathNow
@@ -71,6 +72,70 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   val illegalNow = badOp || badIdx || !io.owned
   val unSetNow = !illegalNow && badType
   val errorNow = illegalNow || unSetNow
+
+  val exp2Table = VecInit((0 to 1024).map { i =>
+    BigInt((Math.pow(2.0, i.toDouble / 1024.0) * 8388608.0).round).U(25.W)
+  })
+  def ldexpFp32(a: UInt, b: SInt, negate: Bool): UInt = {
+    val sign = a(31)
+    val exp = a(30, 23)
+    val frac = a(22, 0)
+    val bExt34 = Cat(Fill(2, b(31)), b).asSInt
+    val bEff = Mux(negate, -bExt34, bExt34)
+    val zeroIn = exp === 0.U && frac === 0.U
+    val specialIn = exp === 255.U
+    val mant = Mux(exp === 0.U, frac, Cat(1.U(1.W), frac))
+    val eBase = Mux(exp === 0.U, 1.U(9.W), exp)
+    val e = eBase.asSInt + bEff
+    val msbM = Mux(mant === 0.U, 23.U, 23.U - PriorityEncoder(mant.asBools.reverse))
+    val lShift = 23.U - msbM
+    val mantN = (mant << lShift)(23, 0)
+    val eN = e - lShift.pad(34).asSInt
+    val normalOut = Cat(sign, eN(7, 0), mantN(22, 0))
+    val overflowOut = Cat(sign, 255.U(8.W), 0.U(23.W))
+    val shift = 1.U(34.W) - eN.asUInt
+    val shiftClamped = Mux(shift > 24.U, 24.U(5.W), shift(4, 0))
+    val q = mantN >> shiftClamped
+    val rem = mantN - ((q << shiftClamped)(23, 0))
+    val half = Mux(shift >= 25.U, 1.U(25.W) << 24, 1.U(25.W) << (shift(4, 0) - 1.U))
+    val rem25 = Cat(0.U(1.W), rem)
+    val roundEven = (rem25 > half) || ((rem25 === half) && q(0))
+    val qR = Cat(0.U(1.W), q) + roundEven
+    val minNormal = qR === (1.U(25.W) << 23)
+    val subOut = Mux(minNormal, Cat(sign, 1.U(8.W), 0.U(23.W)), Cat(sign, 0.U(8.W), qR(22, 0)))
+    val under = Mux(eN > 0.S, normalOut, subOut)
+    Mux(zeroIn || specialIn, a, Mux(eN >= 255.S, overflowOut, under))
+  }
+  def exp2Fp32(x: UInt): UInt = {
+    val sign = x(31)
+    val exp = x(30, 23)
+    val frac = x(22, 0)
+    val sig = Cat(1.U(1.W), frac)
+    val isZero = exp === 0.U && frac === 0.U
+    val isInf = exp === 255.U && frac === 0.U
+    val isNaN = exp === 255.U && frac =/= 0.U
+    val maxQ = (128 << 23).S(34.W)
+    val minQ = (-(150 << 23)).S(34.W)
+    val qAbs = Mux(exp < 127.U,
+      sig >> (127.U - exp),
+      (sig << (exp - 127.U))(33, 0))
+    val rawQ = Mux(sign, (0.U(34.W) - qAbs).asSInt, qAbs.asSInt)
+    val xq = Mux(exp >= 135.U, Mux(sign, minQ, maxQ), rawQ)
+    val clamped = Mux(xq > maxQ, maxQ, Mux(xq < minQ, minQ, xq))
+    val n = (clamped >> 23).asSInt
+    val fQ = (clamped - (n << 23)).asUInt
+    val idx = fQ(23, 13)
+    val r = fQ(12, 0)
+    val base = exp2Table(idx)
+    val next = exp2Table((idx + 1.U)(10, 0))
+    val delta = next - base
+    val p = base + ((delta * r) >> 13)
+    val rounded = Mux(p >= (1 << 24).U, "h40000000".U(32.W),
+      Cat(0.U(1.W), 127.U(8.W), (p - (1 << 23).U)(22, 0)))
+    val scaled = ldexpFp32(rounded, n.pad(34), false.B)
+    val specialInf = Mux(sign, 0.U(32.W), x)
+    Mux(isNaN, x, Mux(isInf, specialInf, Mux(isZero, "h3f800000".U(32.W), scaled)))
+  }
 
   val mDataVec = mDataReg.asTypeOf(Vec(16, UInt(32.W)))
   val x = mDataVec(elem)
@@ -94,7 +159,7 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   val result = fNFromRecFN(8, 24, div.io.out)
 
   when(io.start && state === idle) {
-    state := Mux(errorNow, doneState, issue)
+    state := Mux(errorNow, doneState, Mux(isMexp2Now, exp2State, issue))
     elem := 0.U
     phase := 0.U
     buf := VecInit(Seq.fill(16)(0.U(32.W)))
@@ -124,6 +189,15 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
         phase := 0.U
         state := issue
       }
+    }
+  }
+
+  when(state === exp2State) {
+    buf(elem) := exp2Fp32(x)
+    when(elem === 15.U) {
+      state := doneState
+    }.otherwise {
+      elem := elem + 1.U
     }
   }
 

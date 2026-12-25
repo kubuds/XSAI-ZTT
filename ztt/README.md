@@ -253,6 +253,18 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - A core-level test runs `mrec.ew` through acquire/msettyp and verifies the
   result in an architectural M register.
 
+## FP32 base-2 exponential
+
+- `mexp2.ew` is implemented in the sequential `ZttMath` unit for matching
+  FP32 tuples, keeping the table logic out of the combinational ZttExec.
+- The implementation converts the input to signed Q9.23, splits it into an
+  integer exponent and a Q0.23 fraction, evaluates 2^fraction from a
+  1025-entry Q1.23 table with linear interpolation, and rescales by 2^n.
+- The directed test uses a small ULP tolerance and covers zero, normal values,
+  large positive and negative exponents, and underflow/overflow boundaries.
+- `mexp2` is also reachable through the `ZttCore` math command path.
+- Remaining math: mlog2, mlog2sub(.x), msublog2(.x), msin, mcos, mtanh.
+
 ## Next increments
 
 The planned sequence is documented in
