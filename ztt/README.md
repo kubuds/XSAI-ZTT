@@ -81,6 +81,14 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - Shift results are explicitly truncated to the 32-bit element width after
   the Chisel dynamic-shift width extension.
 
+## Compare and predication
+
+- `mcmpge.ew`/`.x`, `mcmplt.ew`/`.x`, `mcmovge.ew`, `mcmovlt.ew`,
+  `mselge.ew` and `msellt.ew` are implemented for int32 tuples.
+- `mcmp*` compares two operands; `mcmov*`/`msel*` predicate on `ms1` versus
+  zero.  `mcmov*` preserves the old destination bit-for-bit when false.
+- A third M read port supplies the pre-instruction destination for `mcmov*`.
+
 ## Next increments
 
 The planned sequence is documented in

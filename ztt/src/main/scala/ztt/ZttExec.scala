@@ -33,6 +33,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     val owned = Input(Bool())
     val mData0 = Input(UInt(p.mWidth.W))
     val mData1 = Input(UInt(p.mWidth.W))
+    val mData2 = Input(UInt(p.mWidth.W))
     val accData = Input(UInt(p.accWidth.W))
     val md0 = Input(UInt(32.W))
     val md1 = Input(UInt(32.W))
@@ -42,6 +43,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
 
     val mReadAddr0 = Output(UInt(p.mIdxWidth.W))
     val mReadAddr1 = Output(UInt(p.mIdxWidth.W))
+    val mReadAddr2 = Output(UInt(p.mIdxWidth.W))
     val mdReadAddr0 = Output(UInt(p.mIdxWidth.W))
     val mdReadAddr1 = Output(UInt(p.mIdxWidth.W))
     val mdReadAddr2 = Output(UInt(p.mIdxWidth.W))
@@ -96,12 +98,22 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val isMmulbtNeg = decoder.io.op === ZttOp.mmulbtaccneg2d
   val is2D = isMmulacc || isMmulaccNeg || isMmulat || isMmulatNeg || isMmulbt || isMmulbtNeg
 
+  val isCmpge = decoder.io.op === ZttOp.mcmpgeEw || decoder.io.op === ZttOp.mcmpgeEwX
+  val isCmplt = decoder.io.op === ZttOp.mcmpltEw || decoder.io.op === ZttOp.mcmpltEwX
+  val isCmpX = decoder.io.op === ZttOp.mcmpgeEwX || decoder.io.op === ZttOp.mcmpltEwX
+  val isMcmovge = decoder.io.op === ZttOp.mcmovgeEw
+  val isMcmovlt = decoder.io.op === ZttOp.mcmovltEw
+  val isMselge = decoder.io.op === ZttOp.mselgeEw
+  val isMsellt = decoder.io.op === ZttOp.mselltEw
+  val isCompare = isCmpge || isCmplt || isMcmovge || isMcmovlt || isMselge || isMsellt
+  val isCmpMove = isMcmovge || isMcmovlt || isMselge || isMsellt
+
   val transA = isMmulat || isMmulatNeg
   val transB = isMmulbt || isMmulbtNeg
   val neg = isMmulaccNeg || isMmulatNeg || isMmulbtNeg
-  val implemented = is1D || is2D || isBitwise
+  val implemented = is1D || is2D || isBitwise || isCompare
 
-  val srcIdxOob = (ms2 >= p.numM.U) || (!isScalar && !isX && ms1 >= p.numM.U)
+  val srcIdxOob = (ms2 >= p.numM.U) || (!isScalar && !isX && !isCmpX && ms1 >= p.numM.U)
   val destIdxOob = !is2D && md >= p.numM.U
   val accIdxOob = is2D && accIdx >= p.numAcc.U
   val indexInvalid = srcIdxOob || destIdxOob || accIdxOob
@@ -125,7 +137,11 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val bitSignedOk = !isSra || ZttType.isSigned(bitAType)
   val typesOkBit = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md2) &&
     ZttType.isInt32(bitAType) && bitSignedOk
-  val supportedTuple = implemented && Mux(is2D, typesOk2D, Mux(isBitwise, typesOkBit, typesOk1D))
+  val cmpAType = Mux(isCmpX, io.amestype, io.md1)
+  val cmpSigned = ZttType.isSigned(cmpAType)
+  val typesOkCmp = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md2) &&
+    ZttType.isInt32(cmpAType) && (!isCmpMove || (io.md2 === io.md0))
+  val supportedTuple = implemented && Mux(is2D, typesOk2D, Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit, typesOk1D)))
 
   // ----- 1D elementwise -----
   val aVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
@@ -158,6 +174,27 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     r(31, 0)
   })
 
+  val aCmpVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
+  val oldDVec = io.mData2.asTypeOf(Vec(16, UInt(32.W)))
+  val resultCmp = VecInit((0 until 16).map { i =>
+    val a = Mux(isCmpX, scalar, aCmpVec(i))
+    val b = bVec(i)
+    val geAB = Mux(cmpSigned, a.asSInt >= b.asSInt, a >= b)
+    val ltAB = Mux(cmpSigned, a.asSInt < b.asSInt, a < b)
+    val geZero = Mux(cmpSigned, a.asSInt >= 0.S, true.B)
+    val ltZero = Mux(cmpSigned, a.asSInt < 0.S, false.B)
+    val ge = Mux(isCmpMove, geZero, geAB)
+    val lt = Mux(isCmpMove, ltZero, ltAB)
+    val cond = Mux(isCmpge || isMcmovge || isMselge, ge, lt)
+    val moveRes = Mux(
+      isMcmovge || isMcmovlt,
+      Mux(cond, b, oldDVec(i)),
+      Mux(cond, b, 0.U)
+    )
+    val cmpRes = Mux(cond, "hffffffff".U(32.W), 0.U)
+    Mux(isCmpMove, moveRes, cmpRes)
+  })
+
   val resultBit = VecInit((0 until 16).map { i =>
     val aBit = Mux(isX && !isShift, scalar, Mux(isX && isShift, bVec(i), aVec(i)))
     val shift = Mux(isX, scalar, bVec(i))
@@ -177,13 +214,14 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
 
   io.mReadAddr0 := Mux(is2D, ms1, Mux(isBitwise, Mux(isX, ms2, ms1), Mux(isScalar, ms2, ms1)))
   io.mReadAddr1 := ms2
+  io.mReadAddr2 := md
   io.mdReadAddr0 := Mux(is2D, 0.U, md)
   io.mdReadAddr1 := ms1
   io.mdReadAddr2 := ms2
   io.accReadAddr := Mux(is2D, accIdx(p.accIdxWidth - 1, 0), 0.U)
   io.mWriteAddr := md
-  io.mWriteData := Mux(is2D, 0.U, Mux(isBitwise, resultBit.asUInt, result1D.asUInt))
-  io.mWriteEn := io.owned && ((is1D && typesOk1D) || (isBitwise && typesOkBit)) && !indexInvalid
+  io.mWriteData := Mux(is2D, 0.U, Mux(isCompare, resultCmp.asUInt, Mux(isBitwise, resultBit.asUInt, result1D.asUInt)))
+  io.mWriteEn := io.owned && ((is1D && typesOk1D) || (isBitwise && typesOkBit) || (isCompare && typesOkCmp)) && !indexInvalid
   io.accAddr := accIdx(p.accIdxWidth - 1, 0)
   io.accWriteData := Mux(is2D, result2D.asUInt, 0.U)
   io.accWen := io.owned && is2D && typesOk2D && !indexInvalid

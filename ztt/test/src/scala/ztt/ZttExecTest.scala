@@ -25,6 +25,7 @@ class ZttExecTest extends AnyFlatSpec with ChiselScalatestTester {
     dut.io.rs2.poke(0.U)
     dut.io.mData0.poke(pack(a).U(512.W))
     dut.io.mData1.poke(pack(b).U(512.W))
+    dut.io.mData2.poke(0.U(512.W))
     dut.io.accData.poke(0.U(512.W))
     dut.io.md0.poke(ZttType.int32.U)
     dut.io.md1.poke(ZttType.int32.U)
@@ -122,6 +123,80 @@ class ZttExecTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.io.mWriteEn.expect(false.B)
       dut.io.mUnSet.expect(true.B)
       dut.io.illegal.expect(false.B)
+    }
+  }
+}
+
+class ZttCompareTest extends AnyFlatSpec with ChiselScalatestTester {
+  behavior of "ZttExec compare/predication"
+
+  private def pack(xs: Seq[BigInt]): BigInt =
+    xs.zipWithIndex.map { case (x, i) => (x & BigInt("ffffffff", 16)) << (32 * i) }.sum
+
+  private def setup(dut: ZttExec, a: Seq[BigInt], b: Seq[BigInt], d: Seq[BigInt], amestype: BigInt = ZttType.int32): Unit = {
+    dut.io.owned.poke(true.B)
+    dut.io.rs1.poke(0.U)
+    dut.io.rs2.poke(0.U)
+    dut.io.mData0.poke(pack(a).U(512.W))
+    dut.io.mData1.poke(pack(b).U(512.W))
+    dut.io.mData2.poke(pack(d).U(512.W))
+    dut.io.accData.poke(0.U(512.W))
+    dut.io.md0.poke(ZttType.int32.U)
+    dut.io.md1.poke(ZttType.int32.U)
+    dut.io.md2.poke(ZttType.int32.U)
+    dut.io.adType.poke(ZttType.int32.U)
+    dut.io.amestype.poke(amestype.U)
+  }
+
+  private def instr(name: String, ms2: Int, ms1: Int, md: Int): BigInt =
+    ZttDecode.byName(name).value | (BigInt(ms2) << 20) | (BigInt(ms1) << 15) | (BigInt(md) << 7)
+
+  private def signed(x: BigInt): BigInt = if (x.testBit(31)) x - (BigInt(1) << 32) else x
+
+  "mcmpge.ew" should "produce all-ones or zero based on signed comparison" in {
+    test(new ZttExec) { dut =>
+      val a = (0 until 16).map(i => BigInt(i - 8))
+      val b = (0 until 16).map(i => BigInt(0))
+      setup(dut, a, b, Seq.fill(16)(0))
+      dut.io.instr.poke(instr("mcmpge.ew", 1, 0, 2).U)
+      val exp = a.map(x => if (signed(x) >= 0) BigInt("ffffffff", 16) else BigInt(0))
+      dut.io.mWriteData.expect(pack(exp).U(512.W))
+    }
+  }
+
+  "mcmplt.ew" should "produce a mask for less-than" in {
+    test(new ZttExec) { dut =>
+      val a = (0 until 16).map(i => BigInt(i - 8))
+      val b = (0 until 16).map(i => BigInt(0))
+      setup(dut, a, b, Seq.fill(16)(0))
+      dut.io.instr.poke(instr("mcmplt.ew", 1, 0, 2).U)
+      val exp = a.map(x => if (signed(x) < 0) BigInt("ffffffff", 16) else BigInt(0))
+      dut.io.mWriteData.expect(pack(exp).U(512.W))
+    }
+  }
+
+  "mcmovge.ew" should "preserve old destination when predicate is false" in {
+    test(new ZttExec) { dut =>
+      val a = (0 until 16).map(i => BigInt(i - 8))
+      val b = (0 until 16).map(i => BigInt(100 + i))
+      val d = (0 until 16).map(i => BigInt(200 + i))
+      setup(dut, a, b, d)
+      dut.io.instr.poke(instr("mcmovge.ew", 1, 0, 2).U)
+      val exp = a.zip(b).zip(d).map { case ((x, y), old) =>
+        if (signed(x) >= 0) y else old
+      }
+      dut.io.mWriteData.expect(pack(exp).U(512.W))
+    }
+  }
+
+  "mselge.ew" should "write semantic zero when predicate is false" in {
+    test(new ZttExec) { dut =>
+      val a = (0 until 16).map(i => BigInt(i - 8))
+      val b = (0 until 16).map(i => BigInt(100 + i))
+      setup(dut, a, b, Seq.fill(16)(0))
+      dut.io.instr.poke(instr("mselge.ew", 1, 0, 2).U)
+      val exp = a.zip(b).map { case (x, y) => if (signed(x) >= 0) y else BigInt(0) }
+      dut.io.mWriteData.expect(pack(exp).U(512.W))
     }
   }
 }

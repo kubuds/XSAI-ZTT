@@ -99,12 +99,14 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
 
   state.io.mReadAddr0 := exec.io.mReadAddr0
   state.io.mReadAddr1 := exec.io.mReadAddr1
+  state.io.mReadAddr2 := exec.io.mReadAddr2
   state.io.accReadAddr := exec.io.accReadAddr
   state.io.mdReadAddr0 := exec.io.mdReadAddr0
   state.io.mdReadAddr1 := exec.io.mdReadAddr1
   state.io.mdReadAddr2 := exec.io.mdReadAddr2
   exec.io.mData0 := state.io.mReadData0
   exec.io.mData1 := state.io.mReadData1
+  exec.io.mData2 := state.io.mReadData2
   exec.io.md0 := state.io.mdReadData0
   exec.io.md1 := state.io.mdReadData1
   exec.io.md2 := state.io.mdReadData2
