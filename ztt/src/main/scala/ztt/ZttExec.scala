@@ -139,16 +139,30 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val isArithWithB = isAbsDiff || isMean || isHdiff || isMax || isMin || isMul ||
     isMulNeg || isMulAcc || isMulAccNeg || isMulAdd || isMulSub
 
+  val isPrefixAddCol = decoder.io.op === ZttOp.mprefixaddCol
+  val isPrefixAddRow = decoder.io.op === ZttOp.mprefixaddRow
+  val isPrefixMaxCol = decoder.io.op === ZttOp.mprefixmaxCol
+  val isPrefixMaxRow = decoder.io.op === ZttOp.mprefixmaxRow
+  val isReduceAddCol = decoder.io.op === ZttOp.mreduceaddCol
+  val isReduceAddRow = decoder.io.op === ZttOp.mreduceaddRow
+  val isReduceMaxCol = decoder.io.op === ZttOp.mreducemaxCol
+  val isReduceMaxRow = decoder.io.op === ZttOp.mreducemaxRow
+  val isReduceMinCol = decoder.io.op === ZttOp.mreduceminCol
+  val isReduceMinRow = decoder.io.op === ZttOp.mreduceminRow
+  val isReduce = isPrefixAddCol || isPrefixAddRow || isPrefixMaxCol || isPrefixMaxRow ||
+    isReduceAddCol || isReduceAddRow || isReduceMaxCol || isReduceMaxRow ||
+    isReduceMinCol || isReduceMinRow
+
   val transA = isMmulat || isMmulatNeg
   val transB = isMmulbt || isMmulbtNeg
   val neg = isMmulaccNeg || isMmulatNeg || isMmulbtNeg
-  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith
+  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith || isReduce
 
   val mSrc1M = (is1D && !isScalar) || (isBitwise && !isX) ||
-    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX)
+    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX) || isReduce
   val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB
   val mDestM = is1D || isBitwise || isCompare || isMmovMA || isMmovMM ||
-    isMrowid || isMcolid || isMzeroM || isArith
+    isMrowid || isMcolid || isMzeroM || isArith || isReduce
   val accDest = is2D || isMmovAM || isMzeroAcc
   val accSrc = isMmovMA
   val indexInvalid =
@@ -195,8 +209,10 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     ZttType.isInt32(io.md0) && ZttType.isInt32(io.md2) && ZttType.isInt32(arithAType) &&
       io.md0 === io.md2 && io.md0 === arithAType
   )
+  val typesOkReduce = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md1) && io.md0 === io.md1
   val supportedTuple = implemented && Mux(is2D, typesOk2D, Mux(isState, typesOkState,
-    Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit, Mux(isArith, typesOkArith, typesOk1D)))))
+    Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit,
+      Mux(isArith, typesOkArith, Mux(isReduce, typesOkReduce, typesOk1D))))))
 
   // ----- 1D elementwise -----
   val aVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
@@ -271,6 +287,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   })
 
   val signedArith = ZttType.isSigned(io.md0)
+  val signedRed = ZttType.isSigned(io.md0)
   def ext32(x: UInt, signed: Bool): UInt =
     Mux(signed, Cat(Fill(32, x(31)), x), Cat(0.U(32.W), x))
   def abs64(x: UInt): UInt = Mux(x.asSInt < 0.S, 0.U(64.W) - x, x)
@@ -286,6 +303,35 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     ))
     out(31, 0)
   }
+
+  def max2Red(x: UInt, y: UInt): UInt = Mux(signedRed, Mux(x.asSInt >= y.asSInt, x, y), Mux(x >= y, x, y))
+  def min2Red(x: UInt, y: UInt): UInt = Mux(signedRed, Mux(x.asSInt <= y.asSInt, x, y), Mux(x <= y, x, y))
+  val resultReduce = VecInit((0 until 16).map { i =>
+    val r = i / 4
+    val c = i % 4
+    val rowAddPrefix = (0 to c).map(k => aVec(r * 4 + k)).reduce(_ + _)
+    val colAddPrefix = (0 to r).map(k => aVec(k * 4 + c)).reduce(_ + _)
+    val rowMaxPrefix = (0 to c).map(k => aVec(r * 4 + k)).reduce((x, y) => max2Red(x, y))
+    val colMaxPrefix = (0 to r).map(k => aVec(k * 4 + c)).reduce((x, y) => max2Red(x, y))
+    val rowAdd = (0 until 4).map(k => aVec(r * 4 + k)).reduce(_ + _)
+    val colAdd = (0 until 4).map(k => aVec(k * 4 + c)).reduce(_ + _)
+    val rowMax = (0 until 4).map(k => aVec(r * 4 + k)).reduce((x, y) => max2Red(x, y))
+    val colMax = (0 until 4).map(k => aVec(k * 4 + c)).reduce((x, y) => max2Red(x, y))
+    val rowMin = (0 until 4).map(k => aVec(r * 4 + k)).reduce((x, y) => min2Red(x, y))
+    val colMin = (0 until 4).map(k => aVec(k * 4 + c)).reduce((x, y) => min2Red(x, y))
+    MuxCase(0.U(32.W), Seq(
+      isPrefixAddCol -> colAddPrefix,
+      isPrefixAddRow -> rowAddPrefix,
+      isPrefixMaxCol -> colMaxPrefix,
+      isPrefixMaxRow -> rowMaxPrefix,
+      isReduceAddCol -> colAdd,
+      isReduceAddRow -> rowAdd,
+      isReduceMaxCol -> colMax,
+      isReduceMaxRow -> rowMax,
+      isReduceMinCol -> colMin,
+      isReduceMinRow -> rowMin
+    ))
+  })
 
   val resultArith = VecInit((0 until 16).map { i =>
     val av = Mux(isArithX, scalar, aVec(i))
@@ -338,10 +384,11 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   ))
   io.mWriteData := Mux(is2D, 0.U, Mux(isState, stateMData,
     Mux(isCompare, resultCmp.asUInt, Mux(isBitwise, resultBit.asUInt,
-      Mux(isArith, resultArith.asUInt, result1D.asUInt)))))
+      Mux(isArith, resultArith.asUInt, Mux(isReduce, resultReduce.asUInt, result1D.asUInt))))))
   io.mWriteEn := io.owned && (
     (is1D && typesOk1D) || (isBitwise && typesOkBit) || (isCompare && typesOkCmp) ||
-    (isState && mDestM && typesOkState) || (isArith && typesOkArith)
+    (isState && mDestM && typesOkState) || (isArith && typesOkArith) ||
+    (isReduce && typesOkReduce)
   ) && !indexInvalid
   io.accAddr := accIdx(p.accIdxWidth - 1, 0)
   io.accWriteData := Mux(is2D, result2D.asUInt, Mux(isMmovAM, io.mData0, 0.U))

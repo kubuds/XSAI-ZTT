@@ -109,6 +109,15 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   by the third M read port.
 - `mfrint*` remains FP-only and is not enabled for the integer-only baseline.
 
+## Reduction and prefix
+
+- All ten reduction/prefix instructions are implemented for int32 tuples:
+  row/column inclusive prefix add and max, and row/column broadcast
+  reductions for add, max and min.
+- Prefix results are inclusive scans; reductions broadcast the final
+  row/column value to the corresponding row/column.
+- R1 field construction is exercised explicitly by the reduction tests.
+
 ## Next increments
 
 The planned sequence is documented in
