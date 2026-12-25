@@ -52,3 +52,13 @@ The planned sequence is documented in
 `docs/ztt/implementation-plan.md`: decoder, integer ALU, memory, 2D matrix
 operations, FP32, wider datatypes, then XiangShan integration and performance
 evaluation.
+
+## Decoder
+
+`ZttDecode.scala` contains the generated 138-entry v0.6 table.  The decoder
+reports a stable opcode id and R3/R2/R1 format; instruction-specific field
+extraction is left to the execution engine.  To regenerate the table:
+
+```bash
+python3 scripts/gen_ztt_decode.py data/ztt_v0_6.json > src/main/scala/ztt/ZttDecode.scala
+```
