@@ -60,6 +60,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     val mUnSet = Output(Bool())
     val illegal = Output(Bool())
     val gprWen = Output(Bool())
+    val gprAddr = Output(UInt(5.W))
     val gprData = Output(UInt(64.W))
   })
 
@@ -183,16 +184,31 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val isRowUnzip = decoder.io.op === ZttOp.mrowunzipEw
   val isZip = isColZip || isColUnzip || isRowZip || isRowUnzip
 
+  val isMbcast = decoder.io.op === ZttOp.mbcastMX
+  val isMconv = decoder.io.op === ZttOp.mconvEw
+  val isMmove8MX = decoder.io.op === ZttOp.mmove8MX
+  val isMmove16MX = decoder.io.op === ZttOp.mmove16MX
+  val isMmove32MX = decoder.io.op === ZttOp.mmove32MX
+  val isMmove64MX = decoder.io.op === ZttOp.mmove64MX
+  val isMmove8XM = decoder.io.op === ZttOp.mmove8XM
+  val isMmove16XM = decoder.io.op === ZttOp.mmove16XM
+  val isMmove32XM = decoder.io.op === ZttOp.mmove32XM
+  val isMmove64XM = decoder.io.op === ZttOp.mmove64XM
+  val isMmoveMX = isMmove8MX || isMmove16MX || isMmove32MX || isMmove64MX
+  val isMmoveXM = isMmove8XM || isMmove16XM || isMmove32XM || isMmove64XM
+  val isMmove = isMmoveMX || isMmoveXM
+  val isMove = isMmove || isMbcast || isMconv
+
   val transA = isMmulat || isMmulatNeg
   val transB = isMmulbt || isMmulbtNeg
   val neg = isMmulaccNeg || isMmulatNeg || isMmulbtNeg
-  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith || isReduce || isPerm || isPerm2 || isZip
+  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith || isReduce || isPerm || isPerm2 || isZip || isMove
 
   val mSrc1M = (is1D && !isScalar) || (isBitwise && !isX) ||
-    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX) || isReduce || isPerm2 || isZip
-  val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB || isPerm || isPerm2 || isZip
+    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX) || isReduce || isPerm2 || isZip || isMconv
+  val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB || isPerm || isPerm2 || isZip || isMmoveXM
   val mDestM = is1D || isBitwise || isCompare || isMmovMA || isMmovMM ||
-    isMrowid || isMcolid || isMzeroM || isArith || isReduce || isPerm || isPerm2
+    isMrowid || isMcolid || isMzeroM || isArith || isReduce || isPerm || isPerm2 || isMmoveMX || isMbcast || isMconv
   val accDest = is2D || isMmovAM || isMzeroAcc
   val accSrc = isMmovMA
   val permIndexInvalid = isPermBcast && (io.rs1(31, 0) >= p.n.U)
@@ -246,11 +262,16 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val typesOkPerm2 = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md1) &&
     ZttType.isInt32(io.md2) && io.md0 === io.md1
   val typesOkZip = ZttType.isInt32(io.md1) && ZttType.isInt32(io.md2) && io.md1 === io.md2
+  val typesOkMove = Mux(isMbcast,
+    ZttType.isInt32(io.md0) && ZttType.isInt32(io.rs2(31, 0)) && io.md0 === io.rs2(31, 0),
+    Mux(isMconv,
+      ZttType.isInt32(io.md0) && ZttType.isInt32(io.md1) && io.md0 === io.md1,
+      true.B))
   val supportedTuple = implemented && Mux(is2D, typesOk2D, Mux(isState, typesOkState,
     Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit,
       Mux(isArith, typesOkArith, Mux(isReduce, typesOkReduce,
         Mux(isPerm, typesOkPerm, Mux(isPerm2, typesOkPerm2,
-          Mux(isZip, typesOkZip, typesOk1D)))))))))
+          Mux(isZip, typesOkZip, Mux(isMove, typesOkMove, typesOk1D))))))))))
 
   // ----- 1D elementwise -----
   val aVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
@@ -347,6 +368,41 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   def max2Perm(x: UInt, y: UInt, signed: Bool): UInt =
     Mux(signed, Mux(x.asSInt >= y.asSInt, x, y), Mux(x >= y, x, y))
   val signedPerm = ZttType.isSigned(io.md0)
+  val oldM8 = io.mData2.asTypeOf(Vec(64, UInt(8.W)))
+  val newM8 = Wire(Vec(64, UInt(8.W)))
+  newM8 := oldM8
+  newM8(io.rs1(5, 0)) := io.rs2(7, 0)
+  val oldM16 = io.mData2.asTypeOf(Vec(32, UInt(16.W)))
+  val newM16 = Wire(Vec(32, UInt(16.W)))
+  newM16 := oldM16
+  newM16(io.rs1(4, 0)) := io.rs2(15, 0)
+  val oldM32 = io.mData2.asTypeOf(Vec(16, UInt(32.W)))
+  val newM32 = Wire(Vec(16, UInt(32.W)))
+  newM32 := oldM32
+  newM32(io.rs1(3, 0)) := io.rs2(31, 0)
+  val oldM64 = io.mData2.asTypeOf(Vec(8, UInt(64.W)))
+  val newM64 = Wire(Vec(8, UInt(64.W)))
+  newM64 := oldM64
+  newM64(io.rs1(2, 0)) := io.rs2
+  val srcM8 = io.mData0.asTypeOf(Vec(64, UInt(8.W)))
+  val srcM16 = io.mData0.asTypeOf(Vec(32, UInt(16.W)))
+  val srcM32 = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
+  val srcM64 = io.mData0.asTypeOf(Vec(8, UInt(64.W)))
+  val moveResultM = MuxCase(0.U(p.mWidth.W), Seq(
+    isMmove8MX -> newM8.asUInt,
+    isMmove16MX -> newM16.asUInt,
+    isMmove32MX -> newM32.asUInt,
+    isMmove64MX -> newM64.asUInt,
+    isMbcast -> VecInit(Seq.fill(16)(io.rs1(31, 0))).asUInt,
+    isMconv -> io.mData0
+  ))
+  val moveResultGpr = MuxCase(0.U(64.W), Seq(
+    isMmove8XM -> srcM8(io.rs1(5, 0)).pad(64),
+    isMmove16XM -> srcM16(io.rs1(4, 0)).pad(64),
+    isMmove32XM -> srcM32(io.rs1(3, 0)).pad(64),
+    isMmove64XM -> srcM64(io.rs1(2, 0))
+  ))
+
   val zipResult0 = VecInit((0 until 16).map { i =>
     val r = i / 4
     val c = i % 4
@@ -497,12 +553,13 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     Mux(isCompare, resultCmp.asUInt, Mux(isBitwise, resultBit.asUInt,
       Mux(isArith, resultArith.asUInt, Mux(isReduce, resultReduce.asUInt,
         Mux(isPerm, resultPerm.asUInt, Mux(isPerm2, resultPerm2.asUInt,
-          Mux(isZip, zipResult0.asUInt, result1D.asUInt)))))))))
+          Mux(isZip, zipResult0.asUInt, Mux(isMove, moveResultM, result1D.asUInt))))))))))
   io.mWriteEn := io.owned && (
     (is1D && typesOk1D) || (isBitwise && typesOkBit) || (isCompare && typesOkCmp) ||
     (isState && mDestM && typesOkState) || (isArith && typesOkArith) ||
     (isReduce && typesOkReduce) || (isPerm && typesOkPerm) ||
-    (isPerm2 && typesOkPerm2) || (isZip && typesOkZip)
+    (isPerm2 && typesOkPerm2) || (isZip && typesOkZip) ||
+    (isMmoveMX) || ((isMbcast || isMconv) && typesOkMove)
   ) && !indexInvalid
   io.mWriteEn1 := io.owned && isZip && typesOkZip && !indexInvalid
   io.mWriteAddr1 := ms2
@@ -514,6 +571,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   io.illegal := !decoder.io.legal ||
     (io.owned && decoder.io.legal && !implemented) ||
     (io.owned && implemented && indexInvalid)
-  io.gprWen := false.B
-  io.gprData := 0.U
+  io.gprWen := io.owned && isMmoveXM && !indexInvalid
+  io.gprAddr := io.instr(11, 7)
+  io.gprData := moveResultGpr
 }

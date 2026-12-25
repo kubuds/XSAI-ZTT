@@ -36,6 +36,9 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
     val rawRs2 = Input(UInt(64.W))
     val rawIllegal = Output(Bool())
     val rawUnSet = Output(Bool())
+    val gprWen = Output(Bool())
+    val gprAddr = Output(UInt(5.W))
+    val gprData = Output(UInt(64.W))
 
     // Memory command path.  It is independent of rawValid; a user must not
     // issue both in the same cycle.
@@ -153,6 +156,9 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
 
   io.rawIllegal := io.rawValid && (exec.io.illegal || !state.io.owned)
   io.rawUnSet := io.rawValid && state.io.un
+  io.gprWen := io.rawValid && exec.io.gprWen
+  io.gprAddr := exec.io.gprAddr
+  io.gprData := exec.io.gprData
   io.csrRdata := state.io.csrRdata
   io.rdata := state.io.rdata
   io.illegal := state.io.illegal

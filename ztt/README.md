@@ -171,6 +171,18 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - Tests load a row-major square through `ZttCore` and verify M0 in the
   architectural register file.
 
+## Move and conversion (first slice)
+
+- `mbcast.m.x`, `mconv.ew` and all eight `mmove{8,16,32,64}.{m.x,x.m}`
+  instructions are implemented for the current 32-bit baseline.
+- `mmove*.m.x` replaces one bit slice of the destination M register while
+  preserving the other bits; `mmove*.x.m` zero-extends one slice to a GPR.
+- `mbcast` sources its datatype from `X[rs2]` and accepts the matching int32
+  tuple; `mconv` currently accepts only int32-to-int32 conversion.
+- `ZttCore` exposes `gprWen/gprAddr/gprData` for the X-register writeback path.
+- `mpack.ew.x` and `munpack.ew.x` are not supported because the baseline has
+  no packed datatype descriptors.
+
 ## Next increments
 
 The planned sequence is documented in
