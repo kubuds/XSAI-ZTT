@@ -35,6 +35,7 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
     val rs2 = Input(UInt(64.W))
     val mData = Input(UInt(p.mWidth.W))
     val mdType = Input(UInt(32.W))
+    val owned = Input(Bool())
 
     val mWriteEn = Output(Bool())
     val mWriteAddr = Output(UInt(p.mIdxWidth.W))
@@ -86,7 +87,7 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
   val badIdx = mIdxNow >= p.numM.U
   val badType = !is1rNow && !ZttType.isInt32(io.mdType)
   val badAlign = io.rs1(1, 0) =/= 0.U
-  val illegalNow = badOp || badIdx
+  val illegalNow = badOp || badIdx || !io.owned
   val unSetNow = !illegalNow && badType
   val misNow = !illegalNow && !unSetNow && badAlign
   val errorNow = illegalNow || unSetNow || misNow

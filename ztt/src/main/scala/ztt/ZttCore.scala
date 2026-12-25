@@ -37,6 +37,24 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
     val rawIllegal = Output(Bool())
     val rawUnSet = Output(Bool())
 
+    // Memory command path.  It is independent of rawValid; a user must not
+    // issue both in the same cycle.
+    val memStart = Input(Bool())
+    val memInstr = Input(UInt(32.W))
+    val memRs1 = Input(UInt(64.W))
+    val memRs2 = Input(UInt(64.W))
+    val memDone = Output(Bool())
+    val memBusy = Output(Bool())
+    val memIllegal = Output(Bool())
+    val memUnSet = Output(Bool())
+    val memMisaligned = Output(Bool())
+    val memReqValid = Output(Bool())
+    val memReqReady = Input(Bool())
+    val memReqWrite = Output(Bool())
+    val memReqAddr = Output(UInt(64.W))
+    val memReqWdata = Output(UInt(32.W))
+    val memRdata = Input(UInt(32.W))
+
     val csrAddr = Input(UInt(12.W))
     val csrRen = Input(Bool())
     val csrWen = Input(Bool())
@@ -67,6 +85,7 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
 
   val state = Module(new ZttState(p))
   val exec = Module(new ZttExec(p))
+  val mem = Module(new ZttMem(p))
 
   // Command/CSR path.
   state.io.msNonOff := io.msNonOff
@@ -111,16 +130,26 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   exec.io.md1 := state.io.mdReadData1
   exec.io.md2 := state.io.mdReadData2
 
-  state.io.mWriteEn := io.rawValid && exec.io.mWriteEn
-  state.io.mWriteAddr := exec.io.mWriteAddr
-  state.io.mWriteData := exec.io.mWriteData
+  mem.io.owned := state.io.owned
+  mem.io.start := io.memStart
+  mem.io.instr := io.memInstr
+  mem.io.rs1 := io.memRs1
+  mem.io.rs2 := io.memRs2
+  state.io.mReadAddr3 := io.memInstr(11, 7)(p.mIdxWidth - 1, 0)
+  state.io.mdReadAddr3 := io.memInstr(11, 7)(p.mIdxWidth - 1, 0)
+  mem.io.mData := state.io.mReadData3
+  mem.io.mdType := state.io.mdReadData3
+
+  state.io.mWriteEn := mem.io.mWriteEn || (io.rawValid && exec.io.mWriteEn)
+  state.io.mWriteAddr := Mux(mem.io.mWriteEn, mem.io.mWriteAddr, exec.io.mWriteAddr)
+  state.io.mWriteData := Mux(mem.io.mWriteEn, mem.io.mWriteData, exec.io.mWriteData)
   state.io.mWriteEn1 := io.rawValid && exec.io.mWriteEn1
   state.io.mWriteAddr1 := exec.io.mWriteAddr1
   state.io.mWriteData1 := exec.io.mWriteData1
   state.io.accWriteEn := io.rawValid && exec.io.accWen
   state.io.accWriteAddr := exec.io.accAddr
   state.io.accWriteData := exec.io.accWriteData
-  state.io.unSet := io.rawValid && exec.io.mUnSet
+  state.io.unSet := (io.rawValid && exec.io.mUnSet) || mem.io.unSet
 
   io.rawIllegal := io.rawValid && (exec.io.illegal || !state.io.owned)
   io.rawUnSet := io.rawValid && state.io.un
@@ -134,4 +163,16 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   io.dbgAccReadData := state.io.dbgAccReadData
   io.dbgMdReadData := state.io.dbgMdReadData
   io.dbgAdReadData := state.io.dbgAdReadData
+
+  io.memDone := mem.io.done
+  io.memBusy := mem.io.busy
+  io.memIllegal := mem.io.illegal
+  io.memUnSet := mem.io.unSet
+  io.memMisaligned := mem.io.misaligned
+  io.memReqValid := mem.io.memReqValid
+  io.memReqWrite := mem.io.memReqWrite
+  io.memReqAddr := mem.io.memReqAddr
+  io.memReqWdata := mem.io.memReqWdata
+  mem.io.memReqReady := io.memReqReady
+  mem.io.memRdata := io.memRdata
 }

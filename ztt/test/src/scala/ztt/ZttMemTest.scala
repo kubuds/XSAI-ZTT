@@ -18,6 +18,7 @@ class ZttMemTest extends AnyFlatSpec with ChiselScalatestTester {
   private def start(dut: ZttMem, name: String, base: BigInt, stride: BigInt = 0,
                     mdType: BigInt = ZttType.int32, mData: Seq[BigInt] = Seq.fill(16)(0)): Unit = {
     dut.io.memReqReady.poke(true.B)
+    dut.io.owned.poke(true.B)
     dut.io.memRdata.poke(0.U(32.W))
     dut.io.mdType.poke(mdType.U)
     dut.io.instr.poke(instr(name, 0).U)

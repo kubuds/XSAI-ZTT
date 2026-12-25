@@ -159,6 +159,18 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   ordering are still outstanding.
 - A dedicated `mWriteEn/mWriteAddr/mWriteData` result port feeds M on loads.
 
+## Memory path in ZttCore
+
+- `ZttCore` now has a separate memory command port wired to `ZttMem`:
+  `memStart/memInstr/memRs1/memRs2`, memory request/response ports, and
+  `memDone/memBusy/memIllegal/memUnSet/memMisaligned`.
+- Dedicated fourth M and Md read ports supply the store source and the
+  programmed datatype to the memory unit without disturbing the raw ALU path.
+- Memory loads commit through the first M write port; raw ALU and memory
+  issue are mutually exclusive by contract.
+- Tests load a row-major square through `ZttCore` and verify M0 in the
+  architectural register file.
+
 ## Next increments
 
 The planned sequence is documented in
