@@ -89,6 +89,14 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   zero.  `mcmov*` preserves the old destination bit-for-bit when false.
 - A third M read port supplies the pre-instruction destination for `mcmov*`.
 
+## State management
+
+- `mmov.a.m`, `mmov.m.a`, `mmov.m.m`, `mrowid.ew`, `mcolid.ew`,
+  `mzero.2d.m` and `mzero.2d.acc` are implemented for int32 state.
+- The move instructions require matching M/Acc datatype descriptors.
+- A third M read port is connected through `ZttCore` for pre-instruction
+  destination reads.
+
 ## Next increments
 
 The planned sequence is documented in

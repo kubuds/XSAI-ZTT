@@ -108,15 +108,33 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val isCompare = isCmpge || isCmplt || isMcmovge || isMcmovlt || isMselge || isMsellt
   val isCmpMove = isMcmovge || isMcmovlt || isMselge || isMsellt
 
+  val isMmovAM = decoder.io.op === ZttOp.mmovAM
+  val isMmovMA = decoder.io.op === ZttOp.mmovMA
+  val isMmovMM = decoder.io.op === ZttOp.mmovMM
+  val isMrowid = decoder.io.op === ZttOp.mrowidEw
+  val isMcolid = decoder.io.op === ZttOp.mcolidEw
+  val isMzeroM = decoder.io.op === ZttOp.mzero2dM
+  val isMzeroAcc = decoder.io.op === ZttOp.mzero2dAcc
+  val isState = isMmovAM || isMmovMA || isMmovMM || isMrowid || isMcolid || isMzeroM || isMzeroAcc
+
   val transA = isMmulat || isMmulatNeg
   val transB = isMmulbt || isMmulbtNeg
   val neg = isMmulaccNeg || isMmulatNeg || isMmulbtNeg
-  val implemented = is1D || is2D || isBitwise || isCompare
+  val implemented = is1D || is2D || isBitwise || isCompare || isState
 
-  val srcIdxOob = (ms2 >= p.numM.U) || (!isScalar && !isX && !isCmpX && ms1 >= p.numM.U)
-  val destIdxOob = !is2D && md >= p.numM.U
-  val accIdxOob = is2D && accIdx >= p.numAcc.U
-  val indexInvalid = srcIdxOob || destIdxOob || accIdxOob
+  val mSrc1M = (is1D && !isScalar) || (isBitwise && !isX) ||
+    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM
+  val mSrc2M = is1D || isBitwise || isCompare || is2D
+  val mDestM = is1D || isBitwise || isCompare || isMmovMA || isMmovMM ||
+    isMrowid || isMcolid || isMzeroM
+  val accDest = is2D || isMmovAM || isMzeroAcc
+  val accSrc = isMmovMA
+  val indexInvalid =
+    (mSrc1M && ms1 >= p.numM.U) ||
+    (mSrc2M && ms2 >= p.numM.U) ||
+    (mDestM && md >= p.numM.U) ||
+    (accDest && md >= p.numAcc.U) ||
+    (accSrc && ms1 >= p.numAcc.U)
 
   // 1D type tuple: M destination, M or scalar sources.
   val destOk1D = ZttType.isInt32(io.md0)
@@ -141,7 +159,15 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val cmpSigned = ZttType.isSigned(cmpAType)
   val typesOkCmp = ZttType.isInt32(io.md0) && ZttType.isInt32(io.md2) &&
     ZttType.isInt32(cmpAType) && (!isCmpMove || (io.md2 === io.md0))
-  val supportedTuple = implemented && Mux(is2D, typesOk2D, Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit, typesOk1D)))
+  val typesOkState = MuxCase(false.B, Seq(
+    isMmovAM -> (ZttType.isInt32(io.md1) && ZttType.isInt32(io.adType) && io.md1 === io.adType),
+    isMmovMA -> (ZttType.isInt32(io.md0) && ZttType.isInt32(io.adType) && io.md0 === io.adType),
+    isMmovMM -> (ZttType.isInt32(io.md0) && ZttType.isInt32(io.md1) && io.md0 === io.md1),
+    (isMrowid || isMcolid || isMzeroM) -> ZttType.isInt32(io.md0),
+    isMzeroAcc -> ZttType.isInt32(io.adType)
+  ))
+  val supportedTuple = implemented && Mux(is2D, typesOk2D, Mux(isState, typesOkState,
+    Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit, typesOk1D))))
 
   // ----- 1D elementwise -----
   val aVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
@@ -195,6 +221,9 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     Mux(isCmpMove, moveRes, cmpRes)
   })
 
+  val rowIdVec = VecInit((0 until 16).map(i => (i / p.n).U(32.W)))
+  val colIdVec = VecInit((0 until 16).map(i => (i % p.n).U(32.W)))
+
   val resultBit = VecInit((0 until 16).map { i =>
     val aBit = Mux(isX && !isShift, scalar, Mux(isX && isShift, bVec(i), aVec(i)))
     val shift = Mux(isX, scalar, bVec(i))
@@ -212,19 +241,31 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     bitRes(31, 0)
   })
 
-  io.mReadAddr0 := Mux(is2D, ms1, Mux(isBitwise, Mux(isX, ms2, ms1), Mux(isScalar, ms2, ms1)))
+  io.mReadAddr0 := Mux(mSrc1M, ms1, ms2)
   io.mReadAddr1 := ms2
   io.mReadAddr2 := md
   io.mdReadAddr0 := Mux(is2D, 0.U, md)
   io.mdReadAddr1 := ms1
   io.mdReadAddr2 := ms2
-  io.accReadAddr := Mux(is2D, accIdx(p.accIdxWidth - 1, 0), 0.U)
+  io.accReadAddr := Mux(isMmovMA, ms1(p.accIdxWidth - 1, 0),
+    Mux(is2D || isMmovAM || isMzeroAcc, accIdx(p.accIdxWidth - 1, 0), 0.U))
   io.mWriteAddr := md
-  io.mWriteData := Mux(is2D, 0.U, Mux(isCompare, resultCmp.asUInt, Mux(isBitwise, resultBit.asUInt, result1D.asUInt)))
-  io.mWriteEn := io.owned && ((is1D && typesOk1D) || (isBitwise && typesOkBit) || (isCompare && typesOkCmp)) && !indexInvalid
+  val stateMData = MuxCase(0.U(p.mWidth.W), Seq(
+    isMmovMA -> io.accData,
+    isMmovMM -> io.mData0,
+    isMrowid -> rowIdVec.asUInt,
+    isMcolid -> colIdVec.asUInt,
+    isMzeroM -> 0.U(p.mWidth.W)
+  ))
+  io.mWriteData := Mux(is2D, 0.U, Mux(isState, stateMData,
+    Mux(isCompare, resultCmp.asUInt, Mux(isBitwise, resultBit.asUInt, result1D.asUInt))))
+  io.mWriteEn := io.owned && (
+    (is1D && typesOk1D) || (isBitwise && typesOkBit) || (isCompare && typesOkCmp) ||
+    (isState && mDestM && typesOkState)
+  ) && !indexInvalid
   io.accAddr := accIdx(p.accIdxWidth - 1, 0)
-  io.accWriteData := Mux(is2D, result2D.asUInt, 0.U)
-  io.accWen := io.owned && is2D && typesOk2D && !indexInvalid
+  io.accWriteData := Mux(is2D, result2D.asUInt, Mux(isMmovAM, io.mData0, 0.U))
+  io.accWen := io.owned && ((is2D && typesOk2D) || (isMmovAM && typesOkState) || (isMzeroAcc && typesOkState)) && !indexInvalid
   io.mUnSet := io.owned && implemented && !indexInvalid && !supportedTuple
   io.illegal := !decoder.io.legal ||
     (io.owned && decoder.io.legal && !implemented) ||
