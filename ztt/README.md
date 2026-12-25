@@ -243,6 +243,16 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   against the host FP32 reference for a set of ordinary values.
 - The remaining math instructions are the transcendental/log/exp family.
 
+## Math path in ZttCore
+
+- `ZttCore` exposes a separate math command port connected to `ZttMath`:
+  `mathStart/mathInstr`, `mathDone/mathBusy/mathIllegal/mathUnSet`.
+- Dedicated M and Md read ports supply the source square and the source/
+  destination datatypes.  Math writeback shares the first M write port with
+  the raw and memory paths.
+- A core-level test runs `mrec.ew` through acquire/msettyp and verifies the
+  result in an architectural M register.
+
 ## Next increments
 
 The planned sequence is documented in

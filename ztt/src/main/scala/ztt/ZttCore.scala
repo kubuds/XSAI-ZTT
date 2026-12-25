@@ -58,6 +58,14 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
     val memReqWdata = Output(UInt(32.W))
     val memRdata = Input(UInt(32.W))
 
+    // Math command path for the sequential mrec/msqrt/mrsqrt unit.
+    val mathStart = Input(Bool())
+    val mathInstr = Input(UInt(32.W))
+    val mathDone = Output(Bool())
+    val mathBusy = Output(Bool())
+    val mathIllegal = Output(Bool())
+    val mathUnSet = Output(Bool())
+
     val csrAddr = Input(UInt(12.W))
     val csrRen = Input(Bool())
     val csrWen = Input(Bool())
@@ -89,6 +97,7 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   val state = Module(new ZttState(p))
   val exec = Module(new ZttExec(p))
   val mem = Module(new ZttMem(p))
+  val math = Module(new ZttMath(p))
 
   // Command/CSR path.
   state.io.msNonOff := io.msNonOff
@@ -143,16 +152,28 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   mem.io.mData := state.io.mReadData3
   mem.io.mdType := state.io.mdReadData3
 
-  state.io.mWriteEn := mem.io.mWriteEn || (io.rawValid && exec.io.mWriteEn)
-  state.io.mWriteAddr := Mux(mem.io.mWriteEn, mem.io.mWriteAddr, exec.io.mWriteAddr)
-  state.io.mWriteData := Mux(mem.io.mWriteEn, mem.io.mWriteData, exec.io.mWriteData)
+  math.io.owned := state.io.owned
+  math.io.start := io.mathStart
+  math.io.instr := io.mathInstr
+  math.io.mData := state.io.mReadData4
+  math.io.srcType := state.io.mdReadData4
+  math.io.dstType := state.io.mdReadData5
+  state.io.mReadAddr4 := io.mathInstr(19, 15)(p.mIdxWidth - 1, 0)
+  state.io.mdReadAddr4 := io.mathInstr(19, 15)(p.mIdxWidth - 1, 0)
+  state.io.mdReadAddr5 := io.mathInstr(11, 7)(p.mIdxWidth - 1, 0)
+
+  state.io.mWriteEn := math.io.mWriteEn || mem.io.mWriteEn || (io.rawValid && exec.io.mWriteEn)
+  state.io.mWriteAddr := Mux(math.io.mWriteEn, math.io.mWriteAddr,
+    Mux(mem.io.mWriteEn, mem.io.mWriteAddr, exec.io.mWriteAddr))
+  state.io.mWriteData := Mux(math.io.mWriteEn, math.io.mWriteData,
+    Mux(mem.io.mWriteEn, mem.io.mWriteData, exec.io.mWriteData))
   state.io.mWriteEn1 := io.rawValid && exec.io.mWriteEn1
   state.io.mWriteAddr1 := exec.io.mWriteAddr1
   state.io.mWriteData1 := exec.io.mWriteData1
   state.io.accWriteEn := io.rawValid && exec.io.accWen
   state.io.accWriteAddr := exec.io.accAddr
   state.io.accWriteData := exec.io.accWriteData
-  state.io.unSet := (io.rawValid && exec.io.mUnSet) || mem.io.unSet
+  state.io.unSet := (io.rawValid && exec.io.mUnSet) || mem.io.unSet || math.io.unSet
 
   io.rawIllegal := io.rawValid && (exec.io.illegal || !state.io.owned)
   io.rawUnSet := io.rawValid && state.io.un
@@ -181,4 +202,8 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   io.memReqWdata := mem.io.memReqWdata
   mem.io.memReqReady := io.memReqReady
   mem.io.memRdata := io.memRdata
+  io.mathDone := math.io.done
+  io.mathBusy := math.io.busy
+  io.mathIllegal := math.io.illegal
+  io.mathUnSet := math.io.unSet
 }

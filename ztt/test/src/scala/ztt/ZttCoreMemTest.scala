@@ -27,6 +27,8 @@ class ZttCoreMemTest extends AnyFlatSpec with ChiselScalatestTester {
     dut.io.memRs2.poke(0.U)
     dut.io.memReqReady.poke(true.B)
     dut.io.memRdata.poke(0.U)
+    dut.io.mathStart.poke(false.B)
+    dut.io.mathInstr.poke(0.U)
     dut.io.csrAddr.poke(0.U)
     dut.io.csrRen.poke(false.B)
     dut.io.csrWen.poke(false.B)
