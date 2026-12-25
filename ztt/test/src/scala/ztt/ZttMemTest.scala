@@ -112,6 +112,31 @@ class ZttMemTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "mss.cm/mss.st/mss.tst/mss.1r" should "write each layout" in {
+    test(new ZttMem) { dut =>
+      val data = (0 until 16).map(i => BigInt(0x80 + i))
+      val cm = collection.mutable.ArrayBuffer.fill(512)(BigInt(0))
+      start(dut, "mss.cm", 0x100, mData = data)
+      collectStore(dut, cm)
+      for (i <- 0 until 4; j <- 0 until 4) assert(cm(64 + j * 4 + i) == data(i * 4 + j))
+
+      val st = collection.mutable.ArrayBuffer.fill(512)(BigInt(0))
+      start(dut, "mss.st", 0x100, stride = 32, mData = data)
+      collectStore(dut, st)
+      for (i <- 0 until 4; j <- 0 until 4) assert(st(64 + i * 8 + j) == data(i * 4 + j))
+
+      val tst = collection.mutable.ArrayBuffer.fill(512)(BigInt(0))
+      start(dut, "mss.tst", 0x100, stride = 32, mData = data)
+      collectStore(dut, tst)
+      for (i <- 0 until 4; j <- 0 until 4) assert(tst(64 + j * 8 + i) == data(i * 4 + j))
+
+      val r1 = collection.mutable.ArrayBuffer.fill(512)(BigInt(0))
+      start(dut, "mss.1r", 0x100, mData = data)
+      collectStore(dut, r1)
+      for (i <- 0 until 16) assert(r1(64 + i) == data(i))
+    }
+  }
+
   "memory checks" should "report alignment and unsupported types" in {
     test(new ZttMem) { dut =>
       val mem = newMem()
