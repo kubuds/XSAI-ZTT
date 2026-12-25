@@ -183,6 +183,16 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - `mpack.ew.x` and `munpack.ew.x` are not supported because the baseline has
   no packed datatype descriptors.
 
+## Interim performance characterization
+
+- `docs/ztt/performance.md` records the current measurement method and a
+  4x4 int32 GEMM cycle/instruction model.
+- `ZttPerfTest` measures `mls.rm` as 17 cycles from setup through completion
+  (1 setup + 16 element beats) under the zero-latency request port.
+- The model compares 5 Ztt instructions / 50 beats with a 160-instruction
+  scalar RV64GC baseline.  This is an IP-level estimate, not a full XSAI
+  benchmark.
+
 ## Next increments
 
 The planned sequence is documented in
