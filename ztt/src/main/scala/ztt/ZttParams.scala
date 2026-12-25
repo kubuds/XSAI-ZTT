@@ -54,6 +54,10 @@ case class ZttParams(
   */
 object ZttType {
   // Standard 32-bit integer, non-saturating, round-to-nearest-even.
+  val int8: BigInt = BigInt("48000008", 16)
+  val uint8: BigInt = BigInt("08000008", 16)
+  val int16: BigInt = BigInt("48000010", 16)
+  val uint16: BigInt = BigInt("08000010", 16)
   val int32: BigInt = BigInt("48000020", 16)
   val uint32: BigInt = BigInt("08000020", 16)
   // FP32, exp=8, RNE, Inf=1, Denorm=1, FP=1.
@@ -63,10 +67,14 @@ object ZttType {
   val uint64: BigInt = BigInt("08000040", 16)
   val fp64: BigInt = BigInt("2c300140", 16)
 
-  def isInt32(t: UInt): Bool = {
-    !t(31) && !t(8) && t(7, 0) === 32.U &&
+  def isIntType(t: UInt): Bool = {
+    !t(31) && !t(8) && (t(7, 0) === 8.U || t(7, 0) === 16.U || t(7, 0) === 32.U) &&
       t(26, 9) === 0.U && t(29) === 0.U
   }
+
+  def isInt8(t: UInt): Bool = isIntType(t) && t(7, 0) === 8.U
+  def isInt16(t: UInt): Bool = isIntType(t) && t(7, 0) === 16.U
+  def isInt32(t: UInt): Bool = isIntType(t) && t(7, 0) === 32.U
 
   def isSupported(t: UInt): Bool = {
     val custom = t(31)
@@ -77,7 +85,7 @@ object ZttType {
       t(30, 26) === 8.U && t(21) === 1.U && t(20) === 1.U &&
       t(19, 9) === 0.U && t(25, 22) <= 4.U
 
-    !custom && (isInt32(t) || fp32Class)
+    !custom && (isIntType(t) || fp32Class)
   }
 
   def isSupportedValue(t: UInt): Bool = isSupported(t)

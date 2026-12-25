@@ -223,6 +223,16 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   msin, msqrt, msublog2(+.x), mtanh. `mpack`/`munpack` still need packed
   datatypes.
 
+## Packed int8/int16
+
+- Added int8/int16 and unsigned counterparts to the datatype descriptor
+  support; they are packed relative to AME_UNIT_DATATYPE_SIZE=32.
+- `mpack.ew.x` and `munpack.ew.x` are implemented for packed int8/int16 and
+  non-packed int32 with matching signedness.
+- Slot selection follows the low index bits, destination slots are preserved
+  by read-modify-write, and unpack sign/zero-extends according to the packed
+  source type.
+
 ## Next increments
 
 The planned sequence is documented in
