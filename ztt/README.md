@@ -118,6 +118,15 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   row/column value to the corresponding row/column.
 - R1 field construction is exercised explicitly by the reduction tests.
 
+## Permutation (first slice)
+
+- `mcolbcast.ew.x`, `mrowbcast.ew.x`, `mcolshift.ew.x` and
+  `mrowshift.ew.x` are implemented for int32 tuples.
+- Broadcast indices are unsigned 32-bit and an index >= N raises an illegal
+  instruction.  Shift offsets are signed 32-bit with zero fill, matching
+  `D[i,j] = A[i,j+c]` / `A[i+c,j]`.
+- Gather, scatter, zip and unzip remain for the next permutation increment.
+
 ## Next increments
 
 The planned sequence is documented in
