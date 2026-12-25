@@ -63,6 +63,22 @@ class ZttState(val p: ZttParams = ZttParams()) extends Module {
     val dbgAdReadAddr = Input(UInt(p.accIdxWidth.W))
     val dbgAdReadData = Output(UInt(32.W))
 
+    // Execution-engine read/write ports.
+    val mReadAddr0 = Input(UInt(p.mIdxWidth.W))
+    val mReadAddr1 = Input(UInt(p.mIdxWidth.W))
+    val mReadData0 = Output(UInt(p.mWidth.W))
+    val mReadData1 = Output(UInt(p.mWidth.W))
+    val mdReadAddr0 = Input(UInt(p.mIdxWidth.W))
+    val mdReadAddr1 = Input(UInt(p.mIdxWidth.W))
+    val mdReadAddr2 = Input(UInt(p.mIdxWidth.W))
+    val mdReadData0 = Output(UInt(32.W))
+    val mdReadData1 = Output(UInt(32.W))
+    val mdReadData2 = Output(UInt(32.W))
+    val mWriteEn = Input(Bool())
+    val mWriteAddr = Input(UInt(p.mIdxWidth.W))
+    val mWriteData = Input(UInt(p.mWidth.W))
+    val unSet = Input(Bool())
+
     val amestype = Output(UInt(32.W))
     val amefflags = Output(UInt(5.W))
     val amexsat = Output(Bool())
@@ -244,7 +260,8 @@ class ZttState(val p: ZttParams = ZttParams()) extends Module {
       }
     }
 
-    when(setUn) { un := true.B }
+    when(io.msNonOff && owned && io.mWriteEn) { mRegs(io.mWriteAddr) := io.mWriteData }
+    when(setUn || (io.msNonOff && owned && io.unSet)) { un := true.B }
 
     // Debug-only writes.  The core integration will tie these ports off.
     when(io.dbgMWe) { mRegs(io.dbgMAddr) := io.dbgMData }
@@ -264,6 +281,11 @@ class ZttState(val p: ZttParams = ZttParams()) extends Module {
   io.dbgAccReadData := accRegs(io.dbgAccReadAddr)
   io.dbgMdReadData := mdRegs(io.dbgMdReadAddr)
   io.dbgAdReadData := adRegs(io.dbgAdReadAddr)
+  io.mReadData0 := mRegs(io.mReadAddr0)
+  io.mReadData1 := mRegs(io.mReadAddr1)
+  io.mdReadData0 := mdRegs(io.mdReadAddr0)
+  io.mdReadData1 := mdRegs(io.mdReadAddr1)
+  io.mdReadData2 := mdRegs(io.mdReadAddr2)
   io.amestype := amestype
   io.amefflags := amefflags
   io.amexsat := amexsat

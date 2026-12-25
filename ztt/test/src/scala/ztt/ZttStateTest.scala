@@ -47,6 +47,15 @@ class ZttStateTest extends AnyFlatSpec with ChiselScalatestTester {
     dut.io.dbgAccReadAddr.poke(0.U)
     dut.io.dbgMdReadAddr.poke(0.U)
     dut.io.dbgAdReadAddr.poke(0.U)
+    dut.io.mReadAddr0.poke(0.U)
+    dut.io.mReadAddr1.poke(0.U)
+    dut.io.mdReadAddr0.poke(0.U)
+    dut.io.mdReadAddr1.poke(0.U)
+    dut.io.mdReadAddr2.poke(0.U)
+    dut.io.mWriteEn.poke(false.B)
+    dut.io.mWriteAddr.poke(0.U)
+    dut.io.mWriteData.poke(0.U)
+    dut.io.unSet.poke(false.B)
     dut.clock.step()
   }
 

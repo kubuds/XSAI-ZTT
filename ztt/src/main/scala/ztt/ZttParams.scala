@@ -63,19 +63,21 @@ object ZttType {
   val uint64: BigInt = BigInt("08000040", 16)
   val fp64: BigInt = BigInt("2c300140", 16)
 
+  def isInt32(t: UInt): Bool = {
+    !t(31) && !t(8) && t(7, 0) === 32.U &&
+      t(26, 9) === 0.U && t(29) === 0.U
+  }
+
   def isSupported(t: UInt): Bool = {
     val custom = t(31)
     val size = t(7, 0)
     val isFloat = t(8)
 
-    val int32Class = !isFloat && size === 32.U &&
-      t(26, 9) === 0.U && t(29) === 0.U
-
     val fp32Class = isFloat && size === 32.U &&
       t(30, 26) === 8.U && t(21) === 1.U && t(20) === 1.U &&
       t(19, 9) === 0.U && t(25, 22) <= 4.U
 
-    !custom && (int32Class || fp32Class)
+    !custom && (isInt32(t) || fp32Class)
   }
 
   def isSupportedValue(t: UInt): Bool = isSupported(t)

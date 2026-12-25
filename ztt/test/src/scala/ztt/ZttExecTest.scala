@@ -1,0 +1,80 @@
+// Copyright (c) 2026 Futaba KUBUDS
+
+package ztt
+
+import chisel3._
+import chiseltest._
+import org.scalatest.flatspec.AnyFlatSpec
+
+class ZttExecTest extends AnyFlatSpec with ChiselScalatestTester {
+  behavior of "ZttExec"
+
+  private def op3(funct7: Int, ms2: Int, rs1: Int, md: Int): BigInt =
+    (BigInt(funct7) << 25) | (BigInt(ms2) << 20) | (BigInt(rs1) << 15) |
+      (BigInt(md) << 7) | BigInt(0x2b)
+
+  private def pack(xs: Seq[BigInt]): BigInt =
+    xs.zipWithIndex.map { case (x, i) => (x & BigInt(0xffffffffL)) << (32 * i) }.sum
+
+  private def unpack(x: BigInt): Seq[BigInt] =
+    (0 until 16).map(i => (x >> (32 * i)) & BigInt(0xffffffffL))
+
+  private def setup(dut: ZttExec, a: Seq[BigInt], b: Seq[BigInt], scalar: BigInt, amestype: BigInt = ZttType.int32): Unit = {
+    dut.io.owned.poke(true.B)
+    dut.io.rs1.poke(scalar.U)
+    dut.io.rs2.poke(0.U)
+    dut.io.mData0.poke(pack(a).U(512.W))
+    dut.io.mData1.poke(pack(b).U(512.W))
+    dut.io.md0.poke(ZttType.int32.U)
+    dut.io.md1.poke(ZttType.int32.U)
+    dut.io.md2.poke(ZttType.int32.U)
+    dut.io.amestype.poke(amestype.U)
+  }
+
+  "madd.ew" should "add elementwise and return one destination write" in {
+    test(new ZttExec) { dut =>
+      val a = (0 until 16).map(i => BigInt(i))
+      val b = (0 until 16).map(i => BigInt(100 + i))
+      setup(dut, a, b, 0)
+      dut.io.instr.poke(op3(0x02, 1, 0, 2).U)
+      dut.io.mWriteEn.expect(true.B)
+      dut.io.mWriteAddr.expect(2.U)
+      dut.io.mUnSet.expect(false.B)
+      dut.io.illegal.expect(false.B)
+      dut.io.mWriteData.expect(pack(a.zip(b).map { case (x, y) => (x + y) & BigInt(0xffffffffL) }).U(512.W))
+    }
+  }
+
+  "scalar madd.ew.x" should "broadcast the scalar from rs1" in {
+    test(new ZttExec) { dut =>
+      val b = (0 until 16).map(i => BigInt(i * 3))
+      setup(dut, Seq.fill(16)(0), b, 7)
+      dut.io.instr.poke(op3(0x03, 1, 5, 2).U)
+      dut.io.mWriteEn.expect(true.B)
+      dut.io.mWriteData.expect(pack(b.map(x => (x + 7) & BigInt(0xffffffffL))).U(512.W))
+    }
+  }
+
+  "msub" should "subtract ms1 from ms2" in {
+    test(new ZttExec) { dut =>
+      val a = (0 until 16).map(i => BigInt(i + 1))
+      val b = (0 until 16).map(i => BigInt(100 - i))
+      setup(dut, a, b, 0)
+      dut.io.instr.poke(op3(0x18, 1, 0, 2).U)
+      dut.io.mWriteData.expect(pack(b.zip(a).map { case (x, y) => (x - y) & BigInt(0xffffffffL) }).U(512.W))
+    }
+  }
+
+  "FP32 tuple" should "set UN and not write" in {
+    test(new ZttExec) { dut =>
+      val a = Seq.fill(16)(BigInt(1))
+      val b = Seq.fill(16)(BigInt(2))
+      setup(dut, a, b, 0, ZttType.fp32)
+      dut.io.md0.poke(ZttType.fp32.U)
+      dut.io.instr.poke(op3(0x02, 1, 0, 2).U)
+      dut.io.mWriteEn.expect(false.B)
+      dut.io.mUnSet.expect(true.B)
+      dut.io.illegal.expect(false.B)
+    }
+  }
+}

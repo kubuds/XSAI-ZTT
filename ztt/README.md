@@ -46,6 +46,14 @@ The current test suite covers reset/privilege gates, acquire descriptor
 validation, initial-state binding, `msettyp` clearing and `UN`, `mzero`, and
 CSR ownership rules.  It is expected to report all tests passed.
 
+## Integer execution slice
+
+- `ZttExec` implements `madd.ew`, `madd.ew.x`, `msub.ew`, and `msub.ew.x`
+  for signed/unsigned 32-bit integer tuples.
+- `ZttState` now has execution read ports for two M operands and three Md
+  descriptors, plus an M write port and an UN-set input.
+- FP32 and unimplemented operation/datatype tuples set `UN` and do not write.
+
 ## Next increments
 
 The planned sequence is documented in
