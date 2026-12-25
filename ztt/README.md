@@ -233,6 +233,16 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   by read-modify-write, and unpack sign/zero-extends according to the packed
   source type.
 
+## FP32 reciprocal and square root
+
+- A sequential `ZttMath` unit implements `mrec.ew`, `msqrt.ew` and
+  `mrsqrt.ew` for matching FP32 tuples.
+- One HardFloat `DivSqrtRecFN_small` serves all 16 elements; `mrsqrt` uses a
+  sqrt pass followed by a reciprocal pass.
+- Tests compare reciprocal, square-root and reciprocal-square-root results
+  against the host FP32 reference for a set of ordinary values.
+- The remaining math instructions are the transcendental/log/exp family.
+
 ## Next increments
 
 The planned sequence is documented in
