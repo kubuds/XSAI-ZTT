@@ -64,6 +64,29 @@ class ZttMathTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "mlog2" should "approximate FP32 base-2 logarithm" in {
+    val xs = Seq(1.0f, 2.0f, 4.0f, 8.0f, 0.5f, 0.25f, 3.0f, 10.0f,
+      0.1f, 100.0f, 1.0e-30f, 1.0e30f, 0.0f, -0.0f, -1.0f, java.lang.Float.POSITIVE_INFINITY)
+    test(new ZttMath) { dut =>
+      val data = run(dut, "mlog2.ew", xs)
+      val expected = xs.map { x =>
+        if (x == 0.0f) java.lang.Float.NEGATIVE_INFINITY
+        else if (x < 0.0f) java.lang.Float.NaN
+        else (Math.log(x.toDouble) / Math.log(2.0)).toFloat
+      }
+      for (i <- xs.indices) {
+        val actual = ((data >> (32 * i)) & BigInt("ffffffff", 16)).toInt
+        val exp = f32(expected(i)).toInt
+        val a = java.lang.Float.intBitsToFloat(actual)
+        val e = java.lang.Float.intBitsToFloat(exp)
+        val ok = if (e.isInfinite) a == e
+          else if (e.isNaN) a.isNaN
+          else math.abs(a.toDouble - e.toDouble) <= 8.0 * java.lang.Math.ulp(e)
+        assert(ok, s"lane $i x=${xs(i)} actual=${actual.toHexString} expected=${exp.toHexString}")
+      }
+    }
+  }
+
   "mexp2" should "approximate FP32 powers of two" in {
     val xs = Seq(0.0f, 1.0f, 2.0f, -1.0f, -2.0f, 0.5f, -0.5f, 3.0f,
       10.0f, -10.0f, 128.0f, -150.0f, -149.0f, 0.25f, 1.5f, -3.5f)
@@ -75,7 +98,7 @@ class ZttMathTest extends AnyFlatSpec with ChiselScalatestTester {
         val exp = expected(i).toInt
         val a = java.lang.Float.intBitsToFloat(actual)
         val e = java.lang.Float.intBitsToFloat(exp)
-        val ok = if (e.isInfinite) a == e else math.abs(a.toDouble - e.toDouble) <= 8.0 * math.ulp(e.toDouble)
+        val ok = if (e.isInfinite) a == e else math.abs(a.toDouble - e.toDouble) <= 8.0 * java.lang.Math.ulp(e)
         assert(ok, s"lane $i x=${xs(i)} actual=${actual.toHexString} expected=${exp.toHexString}")
       }
     }

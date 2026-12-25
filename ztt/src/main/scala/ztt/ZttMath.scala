@@ -16,6 +16,7 @@ package ztt
 import chisel3._
 import chisel3.util._
 import hardfloat._
+import hardfloat.consts._
 
 /** Sequential FP32 reciprocal and square-root path.
   *
@@ -43,7 +44,7 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
     val unSet = Output(Bool())
   })
 
-  private val idle :: issue :: waitResult :: exp2State :: doneState :: Nil = Enum(5)
+  private val idle :: issue :: waitResult :: exp2State :: log2State :: doneState :: Nil = Enum(6)
   val state = RegInit(idle)
   val elem = RegInit(0.U(4.W))
   val buf = RegInit(VecInit(Seq.fill(16)(0.U(32.W))))
@@ -61,9 +62,10 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
 
   val isRecNow = decoder.io.op === ZttOp.mrecEw
   val isMexp2Now = decoder.io.op === ZttOp.mexp2Ew
+  val isMlog2Now = decoder.io.op === ZttOp.mlog2Ew
   val isSqrtNow = decoder.io.op === ZttOp.msqrtEw
   val isRsqrtNow = decoder.io.op === ZttOp.mrsqrtEw
-  val isMathNow = isRecNow || isSqrtNow || isRsqrtNow || isMexp2Now
+  val isMathNow = isRecNow || isSqrtNow || isRsqrtNow || isMexp2Now || isMlog2Now
   val mIdxNow = decoder.io.instr(11, 7)
 
   val badOp = !decoder.io.legal || !isMathNow
@@ -114,6 +116,7 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
     val isZero = exp === 0.U && frac === 0.U
     val isInf = exp === 255.U && frac === 0.U
     val isNaN = exp === 255.U && frac =/= 0.U
+    val isNegInf = sign && isInf
     val maxQ = (128 << 23).S(34.W)
     val minQ = (-(150 << 23)).S(34.W)
     val qAbs = Mux(exp < 127.U,
@@ -135,6 +138,64 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
     val scaled = ldexpFp32(rounded, n.pad(34), false.B)
     val specialInf = Mux(sign, 0.U(32.W), x)
     Mux(isNaN, x, Mux(isInf, specialInf, Mux(isZero, "h3f800000".U(32.W), scaled)))
+  }
+
+  val log2Table = VecInit((0 to 1024).map { i =>
+    BigInt((Math.log(1.0 + i.toDouble / 1024.0) / Math.log(2.0) * 8388608.0).round).U(24.W)
+  })
+  def addFp32(a: UInt, b: UInt): UInt = {
+    val adder = Module(new AddRecFN(8, 24))
+    adder.io.subOp := false.B
+    adder.io.a := recFNFromFN(8, 24, a)
+    adder.io.b := recFNFromFN(8, 24, b)
+    adder.io.roundingMode := round_near_even
+    adder.io.detectTininess := false.B
+    fNFromRecFN(8, 24, adder.io.out)
+  }
+  def intToFp32(x: SInt): UInt = {
+    val isZero = x === 0.S
+    val sign = x(31)
+    val abs = Mux(sign, -x, x).asUInt
+    val msb = 31.U - PriorityEncoder(abs.asBools.reverse)
+    val exp = 127.U(8.W) + msb
+    val frac = (abs << (23.U - msb))(22, 0)
+    Mux(isZero, 0.U(32.W), Cat(sign, exp(7, 0), frac))
+  }
+  def fixedQ23ToFp32(p: UInt): UInt = {
+    val isZero = p === 0.U
+    val msb = 23.U - PriorityEncoder(p.asBools.reverse)
+    val exp = 104.U(8.W) + msb
+    val frac = (p << (23.U - msb))(22, 0)
+    Mux(isZero, 0.U(32.W), Cat(0.U(1.W), exp(7, 0), frac))
+  }
+  def log2Fp32(x: UInt): UInt = {
+    val sign = x(31)
+    val exp = x(30, 23)
+    val frac = x(22, 0)
+    val isZero = exp === 0.U && frac === 0.U
+    val isInf = exp === 255.U && frac === 0.U
+    val isNaN = exp === 255.U && frac =/= 0.U
+    val isNegInf = sign && isInf
+    val isSub = exp === 0.U && frac =/= 0.U
+    val negativeFinite = sign && !isZero && !isInf && !isNaN
+    val lz = PriorityEncoder(frac.asBools.reverse)
+    val fracNorm = (frac << (lz + 1.U))(23, 0)
+    val mFrac = Mux(isSub, fracNorm(22, 0), frac)
+    val eNormal = exp.asSInt - 127.S
+    val eSub = (-127).S(32.W) - lz.pad(32).asSInt
+    val e = Mux(isSub, eSub, eNormal).pad(32)
+    val idx = mFrac(22, 13)
+    val r = mFrac(12, 0)
+    val base = log2Table(idx.pad(11))
+    val next = log2Table((idx + 1.U).pad(11))
+    val delta = next - base
+    val p = base + ((delta * r) >> 13)
+    val log2m = fixedQ23ToFp32(p)
+    val sum = addFp32(intToFp32(e), log2m)
+    val negInf = "hff800000".U(32.W)
+    val nan = "h7fc00000".U(32.W)
+    val nanOut = Mux(isNaN, x, Mux(isNegInf, nan, sum))
+    Mux(isNaN || isNegInf, nanOut, Mux(isInf, x, Mux(isZero, negInf, Mux(negativeFinite, nan, sum))))
   }
 
   val mDataVec = mDataReg.asTypeOf(Vec(16, UInt(32.W)))
@@ -159,7 +220,7 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   val result = fNFromRecFN(8, 24, div.io.out)
 
   when(io.start && state === idle) {
-    state := Mux(errorNow, doneState, Mux(isMexp2Now, exp2State, issue))
+    state := Mux(errorNow, doneState, Mux(isMexp2Now, exp2State, Mux(isMlog2Now, log2State, issue)))
     elem := 0.U
     phase := 0.U
     buf := VecInit(Seq.fill(16)(0.U(32.W)))
@@ -194,6 +255,15 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
 
   when(state === exp2State) {
     buf(elem) := exp2Fp32(x)
+    when(elem === 15.U) {
+      state := doneState
+    }.otherwise {
+      elem := elem + 1.U
+    }
+  }
+
+  when(state === log2State) {
+    buf(elem) := log2Fp32(x)
     when(elem === 15.U) {
       state := doneState
     }.otherwise {

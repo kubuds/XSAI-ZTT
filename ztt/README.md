@@ -265,6 +265,17 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - `mexp2` is also reachable through the `ZttCore` math command path.
 - Remaining math: mlog2, mlog2sub(.x), msublog2(.x), msin, mcos, mtanh.
 
+## FP32 base-2 logarithm
+
+- `mlog2.ew` is implemented in the sequential `ZttMath` unit.
+- Normal and subnormal inputs are normalized to m in [1,2); a 1025-entry
+  Q0.23 log2(1+fraction) table with linear interpolation supplies the
+  fractional logarithm, and the integer exponent is added through HardFloat.
+- Special cases cover positive/negative zero (-infinity), negative finite
+  values (NaN), positive infinity (+infinity) and NaN.
+- Tests compare ordinary, large/small and special values against the host
+  FP32 reference with a small ULP tolerance.
+
 ## Next increments
 
 The planned sequence is documented in
