@@ -61,6 +61,7 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
     // Math command path for the sequential mrec/msqrt/mrsqrt unit.
     val mathStart = Input(Bool())
     val mathInstr = Input(UInt(32.W))
+    val mathRs1 = Input(UInt(64.W))
     val mathDone = Output(Bool())
     val mathBusy = Output(Bool())
     val mathIllegal = Output(Bool())
@@ -156,11 +157,17 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   math.io.start := io.mathStart
   math.io.instr := io.mathInstr
   math.io.mData := state.io.mReadData4
+  math.io.mDataB := state.io.mReadData5
   math.io.srcType := state.io.mdReadData4
+  math.io.bType := state.io.mdReadData6
+  math.io.scalar := io.mathRs1
+  math.io.scalarType := state.io.amestype
   math.io.dstType := state.io.mdReadData5
   state.io.mReadAddr4 := io.mathInstr(19, 15)(p.mIdxWidth - 1, 0)
   state.io.mdReadAddr4 := io.mathInstr(19, 15)(p.mIdxWidth - 1, 0)
   state.io.mdReadAddr5 := io.mathInstr(11, 7)(p.mIdxWidth - 1, 0)
+  state.io.mReadAddr5 := io.mathInstr(24, 20)(p.mIdxWidth - 1, 0)
+  state.io.mdReadAddr6 := io.mathInstr(24, 20)(p.mIdxWidth - 1, 0)
 
   state.io.mWriteEn := math.io.mWriteEn || mem.io.mWriteEn || (io.rawValid && exec.io.mWriteEn)
   state.io.mWriteAddr := Mux(math.io.mWriteEn, math.io.mWriteAddr,

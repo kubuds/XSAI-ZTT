@@ -30,7 +30,11 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
     val start = Input(Bool())
     val instr = Input(UInt(32.W))
     val mData = Input(UInt(p.mWidth.W))
+    val mDataB = Input(UInt(p.mWidth.W))
+    val scalar = Input(UInt(64.W))
     val srcType = Input(UInt(32.W))
+    val bType = Input(UInt(32.W))
+    val scalarType = Input(UInt(32.W))
     val dstType = Input(UInt(32.W))
     val owned = Input(Bool())
 
@@ -49,6 +53,8 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   val elem = RegInit(0.U(4.W))
   val buf = RegInit(VecInit(Seq.fill(16)(0.U(32.W))))
   val mDataReg = RegInit(0.U(p.mWidth.W))
+  val mDataBReg = RegInit(0.U(p.mWidth.W))
+  val scalarReg = RegInit(0.U(32.W))
   val mIdxReg = RegInit(0.U(p.mIdxWidth.W))
   val tmp = RegInit(0.U(32.W))
   val phase = RegInit(0.U(1.W))
@@ -63,14 +69,25 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   val isRecNow = decoder.io.op === ZttOp.mrecEw
   val isMexp2Now = decoder.io.op === ZttOp.mexp2Ew
   val isMlog2Now = decoder.io.op === ZttOp.mlog2Ew
+  val isMlog2SubNow = decoder.io.op === ZttOp.mlog2subEw || decoder.io.op === ZttOp.mlog2subEwX
+  val isMlog2SubXNow = decoder.io.op === ZttOp.mlog2subEwX
+  val isMsubLog2Now = decoder.io.op === ZttOp.msublog2Ew || decoder.io.op === ZttOp.msublog2EwX
+  val isMsubLog2XNow = decoder.io.op === ZttOp.msublog2EwX
+  val isXDerived = isMlog2SubXNow || isMsubLog2XNow
+  val isDerived = isMlog2SubNow || isMsubLog2Now
   val isSqrtNow = decoder.io.op === ZttOp.msqrtEw
   val isRsqrtNow = decoder.io.op === ZttOp.mrsqrtEw
-  val isMathNow = isRecNow || isSqrtNow || isRsqrtNow || isMexp2Now || isMlog2Now
+  val isMathNow = isRecNow || isSqrtNow || isRsqrtNow || isMexp2Now || isMlog2Now || isDerived
   val mIdxNow = decoder.io.instr(11, 7)
 
   val badOp = !decoder.io.legal || !isMathNow
   val badIdx = mIdxNow >= p.numM.U
-  val badType = !(ZttType.isFP32(io.srcType) && ZttType.isFP32(io.dstType) && io.srcType === io.dstType)
+  val typeOk = Mux(isDerived,
+    Mux(isXDerived,
+      ZttType.isFP32(io.dstType) && ZttType.isFP32(io.bType) && ZttType.isFP32(io.scalarType),
+      ZttType.isFP32(io.dstType) && ZttType.isFP32(io.srcType) && ZttType.isFP32(io.bType)),
+    ZttType.isFP32(io.dstType) && ZttType.isFP32(io.srcType) && io.srcType === io.dstType)
+  val badType = !typeOk
   val illegalNow = badOp || badIdx || !io.owned
   val unSetNow = !illegalNow && badType
   val errorNow = illegalNow || unSetNow
@@ -152,6 +169,8 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
     adder.io.detectTininess := false.B
     fNFromRecFN(8, 24, adder.io.out)
   }
+  def subFp32(a: UInt, b: UInt): UInt = addFp32(a, b ^ "h80000000".U(32.W))
+
   def intToFp32(x: SInt): UInt = {
     val isZero = x === 0.S
     val sign = x(31)
@@ -199,7 +218,9 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   }
 
   val mDataVec = mDataReg.asTypeOf(Vec(16, UInt(32.W)))
+  val mDataBVec = mDataBReg.asTypeOf(Vec(16, UInt(32.W)))
   val x = mDataVec(elem)
+  val y = mDataBVec(elem)
   val one = "h3f800000".U(32.W)
   val xRec = recFNFromFN(8, 24, x)
   val oneRec = recFNFromFN(8, 24, one)
@@ -220,11 +241,13 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   val result = fNFromRecFN(8, 24, div.io.out)
 
   when(io.start && state === idle) {
-    state := Mux(errorNow, doneState, Mux(isMexp2Now, exp2State, Mux(isMlog2Now, log2State, issue)))
+    state := Mux(errorNow, doneState, Mux(isMexp2Now, exp2State, Mux(isMlog2Now || isDerived, log2State, issue)))
     elem := 0.U
     phase := 0.U
     buf := VecInit(Seq.fill(16)(0.U(32.W)))
     mDataReg := io.mData
+    mDataBReg := io.mDataB
+    scalarReg := io.scalar(31, 0)
     mIdxReg := mIdxNow(p.mIdxWidth - 1, 0)
     isRecReg := isRecNow
     isSqrtReg := isSqrtNow
@@ -263,7 +286,13 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   }
 
   when(state === log2State) {
-    buf(elem) := log2Fp32(x)
+    val source = Mux(isXDerived, y, x)
+    val logArg = Mux(isMlog2Now, x, Cat(0.U(1.W), source(30, 0)))
+    val other = Mux(isXDerived, scalarReg, y)
+    val logTerm = log2Fp32(logArg)
+    val res = Mux(isMlog2Now, logTerm,
+      Mux(isMlog2SubNow, subFp32(logTerm, other), subFp32(other, logTerm)))
+    buf(elem) := res
     when(elem === 15.U) {
       state := doneState
     }.otherwise {

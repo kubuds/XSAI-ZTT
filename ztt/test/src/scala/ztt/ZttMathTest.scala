@@ -19,7 +19,11 @@ class ZttMathTest extends AnyFlatSpec with ChiselScalatestTester {
     dut.io.owned.poke(true.B)
     dut.io.instr.poke((ZttDecode.byName(name).value | (BigInt(2) << 7)).U)
     dut.io.mData.poke(pack(xs.map(f32)).U(512.W))
+    dut.io.mDataB.poke(0.U(512.W))
+    dut.io.scalar.poke(0.U)
     dut.io.srcType.poke(ZttType.fp32.U)
+    dut.io.bType.poke(ZttType.fp32.U)
+    dut.io.scalarType.poke(ZttType.fp32.U)
     dut.io.dstType.poke(ZttType.fp32.U)
     dut.io.start.poke(true.B)
     dut.clock.step()
@@ -84,6 +88,55 @@ class ZttMathTest extends AnyFlatSpec with ChiselScalatestTester {
           else math.abs(a.toDouble - e.toDouble) <= 8.0 * java.lang.Math.ulp(e)
         assert(ok, s"lane $i x=${xs(i)} actual=${actual.toHexString} expected=${exp.toHexString}")
       }
+    }
+  }
+
+  private def runTwo(dut: ZttMath, name: String, a: Seq[Float], b: Seq[Float], scalar: Float): BigInt = {
+    dut.io.owned.poke(true.B)
+    dut.io.instr.poke((ZttDecode.byName(name).value | (BigInt(2) << 7)).U)
+    dut.io.mData.poke(pack(a.map(f32)).U(512.W))
+    dut.io.mDataB.poke(pack(b.map(f32)).U(512.W))
+    dut.io.scalar.poke(f32(scalar).U)
+    dut.io.srcType.poke(ZttType.fp32.U)
+    dut.io.bType.poke(ZttType.fp32.U)
+    dut.io.scalarType.poke(ZttType.fp32.U)
+    dut.io.dstType.poke(ZttType.fp32.U)
+    dut.io.start.poke(true.B)
+    dut.clock.step()
+    dut.io.start.poke(false.B)
+    var guard = 0
+    while (dut.io.done.peek().litValue == 0 && guard < 1000) {
+      dut.clock.step()
+      guard += 1
+    }
+    val data = dut.io.mWriteData.peek().litValue
+    dut.clock.step()
+    data
+  }
+
+  "mlog2sub/msublog2" should "combine log2(abs) with matrix or scalar bias" in {
+    val a = Seq(1.0f, 2.0f, 4.0f, 8.0f, 0.5f, 0.25f, 3.0f, 10.0f,
+      -1.0f, -2.0f, -4.0f, 0.1f, 100.0f, 0.0f, 2.0f, 16.0f)
+    val b = Seq(0.5f, 1.5f, 2.5f, -1.0f, 0.0f, 3.0f, 1.0f, 0.25f,
+      1.0f, 2.0f, 0.5f, 3.0f, -2.0f, 1.0f, 0.0f, 1.0f)
+    def lg(x: Float) = (Math.log(Math.abs(x.toDouble)) / Math.log(2.0)).toFloat
+    test(new ZttMath) { dut =>
+      val data = runTwo(dut, "mlog2sub.ew", a, b, 0.0f)
+      val exp = a.zip(b).map { case (x, y) => f32((lg(x) - y).toFloat) }
+      assert(data == pack(exp), s"mlog2sub mismatch: ${data.toString(16)}")
+
+      val data2 = runTwo(dut, "msublog2.ew", a, b, 0.0f)
+      val exp2 = a.zip(b).map { case (x, y) => f32((y - lg(x)).toFloat) }
+      assert(data2 == pack(exp2), s"msublog2 mismatch: ${data2.toString(16)}")
+
+      val c = 1.5f
+      val data3 = runTwo(dut, "mlog2sub.ew.x", a, b, c)
+      val exp3 = b.map { y => f32((lg(y) - c).toFloat) }
+      assert(data3 == pack(exp3), s"mlog2sub.x mismatch: ${data3.toString(16)}")
+
+      val data4 = runTwo(dut, "msublog2.ew.x", a, b, c)
+      val exp4 = b.map { y => f32((c - lg(y)).toFloat) }
+      assert(data4 == pack(exp4), s"msublog2.x mismatch: ${data4.toString(16)}")
     }
   }
 

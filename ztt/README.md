@@ -276,6 +276,17 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - Tests compare ordinary, large/small and special values against the host
   FP32 reference with a small ULP tolerance.
 
+## Biased log2 operations
+
+- `mlog2sub.ew`, `mlog2sub.ew.x`, `msublog2.ew` and `msublog2.ew.x` are
+  implemented in the sequential `ZttMath` unit.
+- The matrix-matrix forms read two M sources; the scalar forms use a
+  fixed-type scalar from `X[rs1]`.
+- log2 of the absolute source follows the mlog2 path; the bias is combined
+  with one HardFloat add/subtract.
+- `ZttCore` now supplies the second M source, its datatype, the scalar and the
+  scalar datatype through the math command path.
+
 ## Next increments
 
 The planned sequence is documented in
