@@ -94,9 +94,12 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   exec.io.rs2 := io.rawRs2
   exec.io.owned := state.io.owned
   exec.io.amestype := state.io.amestype
+  exec.io.accData := state.io.accReadData
+  exec.io.adType := state.io.adReadData
 
   state.io.mReadAddr0 := exec.io.mReadAddr0
   state.io.mReadAddr1 := exec.io.mReadAddr1
+  state.io.accReadAddr := exec.io.accReadAddr
   state.io.mdReadAddr0 := exec.io.mdReadAddr0
   state.io.mdReadAddr1 := exec.io.mdReadAddr1
   state.io.mdReadAddr2 := exec.io.mdReadAddr2
@@ -109,6 +112,9 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   state.io.mWriteEn := io.rawValid && exec.io.mWriteEn
   state.io.mWriteAddr := exec.io.mWriteAddr
   state.io.mWriteData := exec.io.mWriteData
+  state.io.accWriteEn := io.rawValid && exec.io.accWen
+  state.io.accWriteAddr := exec.io.accAddr
+  state.io.accWriteData := exec.io.accWriteData
   state.io.unSet := io.rawValid && exec.io.mUnSet
 
   io.rawIllegal := io.rawValid && (exec.io.illegal || !state.io.owned)

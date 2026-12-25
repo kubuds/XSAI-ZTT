@@ -61,6 +61,16 @@ integer instructions.  The command path remains separate from the raw
 instruction path.  A directed end-to-end test sets types via `msettyp`, seeds
 M registers, executes `madd.ew`, and checks the write back into M2.
 
+## 2D matrix multiply
+
+- `mmulacc.2d`, `mmulaccneg.2d`, `mmulatacc.2d`, `mmulataccneg.2d`,
+  `mmulbtacc.2d`, `mmulbtaccneg.2d` are implemented for 4x4 signed/unsigned
+  int32 tuples.
+- `ZttState` now exposes Acc read/write and Ad read ports.  The matrix path
+  uses the pre-instruction Acc seed and adds/subtracts the four products in
+  deterministic order per spec.
+- A direct ALU test checks the 4x4 result against a Scala reference.
+
 ## Next increments
 
 The planned sequence is documented in

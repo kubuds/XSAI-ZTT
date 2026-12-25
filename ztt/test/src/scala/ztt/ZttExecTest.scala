@@ -25,9 +25,11 @@ class ZttExecTest extends AnyFlatSpec with ChiselScalatestTester {
     dut.io.rs2.poke(0.U)
     dut.io.mData0.poke(pack(a).U(512.W))
     dut.io.mData1.poke(pack(b).U(512.W))
+    dut.io.accData.poke(0.U(512.W))
     dut.io.md0.poke(ZttType.int32.U)
     dut.io.md1.poke(ZttType.int32.U)
     dut.io.md2.poke(ZttType.int32.U)
+    dut.io.adType.poke(ZttType.int32.U)
     dut.io.amestype.poke(amestype.U)
   }
 
@@ -62,6 +64,28 @@ class ZttExecTest extends AnyFlatSpec with ChiselScalatestTester {
       setup(dut, a, b, 0)
       dut.io.instr.poke(op3(0x18, 1, 0, 2).U)
       dut.io.mWriteData.expect(pack(b.zip(a).map { case (x, y) => (x - y) & BigInt(0xffffffffL) }).U(512.W))
+    }
+  }
+
+  "mmulacc.2d" should "accumulate a 4x4 int32 product into Acc" in {
+    test(new ZttExec) { dut =>
+      val a = (0 until 16).map(i => BigInt(i % 4 + 1))
+      val b = (0 until 16).map(i => BigInt(i / 4 + 1))
+      val c = (0 until 16).map(i => BigInt(i))
+      val e = ZttDecode.byName("mmulacc.2d")
+      val instr = e.value | (BigInt(1) << 20) | (BigInt(0) << 15) | (BigInt(2) << 7)
+      setup(dut, a, b, 0)
+      dut.io.accData.poke(pack(c).U(512.W))
+      dut.io.instr.poke(instr.U)
+      dut.io.accWen.expect(true.B)
+      dut.io.mWriteEn.expect(false.B)
+      val expected = (0 until 4).flatMap { i =>
+        (0 until 4).map { j =>
+          val s = (0 until 4).map(q => a(i * 4 + q) * b(q * 4 + j)).sum
+          (c(i * 4 + j) + s) & BigInt(0xffffffffL)
+        }
+      }
+      dut.io.accWriteData.expect(pack(expected).U(512.W))
     }
   }
 

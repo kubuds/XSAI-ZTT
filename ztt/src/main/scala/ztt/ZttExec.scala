@@ -16,12 +16,14 @@ package ztt
 import chisel3._
 import chisel3.util._
 
-/** First execution slice for Ztt v0.6: 32-bit elementwise add/subtract.
+/** First execution slice for Ztt v0.6.
   *
-  * Supported instructions:
-  *   madd.ew, madd.ew.x, msub.ew, msub.ew.x
-  * Supported datatypes: signed/unsigned 32-bit integer.  FP32 tuples and every
-  * other datatype are reported as unsupported (UN) without a destination write.
+  * Supported 1D: madd.ew, madd.ew.x, msub.ew, msub.ew.x.
+  * Supported 2D: mmulacc.2d, mmulaccneg.2d, mmulatacc.2d, mmulataccneg.2d,
+  *               mmulbtacc.2d, mmulbtaccneg.2d.
+  * Datatypes: signed/unsigned 32-bit integers.  The 2D instructions use the
+  * full 4x4 square (N_sq=1 for int32 at UDS=32).  Unsupported tuples set UN and
+  * do not write a destination register.
   */
 class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val io = IO(new Bundle {
@@ -31,9 +33,11 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     val owned = Input(Bool())
     val mData0 = Input(UInt(p.mWidth.W))
     val mData1 = Input(UInt(p.mWidth.W))
+    val accData = Input(UInt(p.accWidth.W))
     val md0 = Input(UInt(32.W))
     val md1 = Input(UInt(32.W))
     val md2 = Input(UInt(32.W))
+    val adType = Input(UInt(32.W))
     val amestype = Input(UInt(32.W))
 
     val mReadAddr0 = Output(UInt(p.mIdxWidth.W))
@@ -41,9 +45,13 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     val mdReadAddr0 = Output(UInt(p.mIdxWidth.W))
     val mdReadAddr1 = Output(UInt(p.mIdxWidth.W))
     val mdReadAddr2 = Output(UInt(p.mIdxWidth.W))
+    val accReadAddr = Output(UInt(p.accIdxWidth.W))
     val mWriteEn = Output(Bool())
     val mWriteAddr = Output(UInt(p.mIdxWidth.W))
     val mWriteData = Output(UInt(p.mWidth.W))
+    val accWen = Output(Bool())
+    val accAddr = Output(UInt(p.accIdxWidth.W))
+    val accWriteData = Output(UInt(p.accWidth.W))
     val mUnSet = Output(Bool())
     val illegal = Output(Bool())
     val gprWen = Output(Bool())
@@ -56,6 +64,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val md = io.instr(11, 7)
   val ms1 = io.instr(19, 15)
   val ms2 = io.instr(24, 20)
+  val accIdx = io.instr(11, 7)
 
   val isMadd = decoder.io.op === ZttOp.maddEw
   val isMaddX = decoder.io.op === ZttOp.maddEwX
@@ -63,36 +72,90 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val isMsubX = decoder.io.op === ZttOp.msubEwX
   val isScalar = isMaddX || isMsubX
   val isSub = isMsub || isMsubX
-  val implemented = isMadd || isMaddX || isMsub || isMsubX
+  val is1D = isMadd || isMaddX || isMsub || isMsubX
 
-  val destOk = ZttType.isInt32(io.md0)
-  val srcTypeOk = Mux(
+  val isMmulacc = decoder.io.op === ZttOp.mmulacc2d
+  val isMmulaccNeg = decoder.io.op === ZttOp.mmulaccneg2d
+  val isMmulat = decoder.io.op === ZttOp.mmulatacc2d
+  val isMmulatNeg = decoder.io.op === ZttOp.mmulataccneg2d
+  val isMmulbt = decoder.io.op === ZttOp.mmulbtacc2d
+  val isMmulbtNeg = decoder.io.op === ZttOp.mmulbtaccneg2d
+  val is2D = isMmulacc || isMmulaccNeg || isMmulat || isMmulatNeg || isMmulbt || isMmulbtNeg
+
+  val transA = isMmulat || isMmulatNeg
+  val transB = isMmulbt || isMmulbtNeg
+  val neg = isMmulaccNeg || isMmulatNeg || isMmulbtNeg
+  val implemented = is1D || is2D
+
+  val srcIdxOob = (ms2 >= p.numM.U) || (!isScalar && ms1 >= p.numM.U)
+  val destIdxOob = !is2D && md >= p.numM.U
+  val accIdxOob = is2D && accIdx >= p.numAcc.U
+  val indexInvalid = srcIdxOob || destIdxOob || accIdxOob
+
+  // 1D type tuple: M destination, M or scalar sources.
+  val destOk1D = ZttType.isInt32(io.md0)
+  val srcTypeOk1D = Mux(
     isScalar,
     ZttType.isInt32(io.md2) && ZttType.isInt32(io.amestype),
     ZttType.isInt32(io.md1) && ZttType.isInt32(io.md2)
   )
-  val typesOk = destOk && srcTypeOk
+  val typesOk1D = destOk1D && srcTypeOk1D
 
+  // 2D type tuple: Acc destination and two M sources.  ztt 0.6's standard
+  // integer product is defined by the operand datatypes; this prototype
+  // requires the exact same 32-bit descriptor on all three registers.
+  val same2DType = (io.md1 === io.md2) && (io.md1 === io.adType)
+  val typesOk2D = ZttType.isInt32(io.md1) && ZttType.isInt32(io.md2) &&
+    ZttType.isInt32(io.adType) && same2DType
+  val supportedTuple = implemented && Mux(is2D, typesOk2D, typesOk1D)
+
+  // ----- 1D elementwise -----
   val aVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
   val bVec = io.mData1.asTypeOf(Vec(16, UInt(32.W)))
   val scalar = io.rs1(31, 0)
-  val result = VecInit((0 until 16).map { i =>
+  val result1D = VecInit((0 until 16).map { i =>
     val a = Mux(isScalar, scalar, aVec(i))
     val r = Mux(isSub, bVec(i) - a, a + bVec(i))
     r(31, 0)
   })
 
-  val supportedTuple = implemented && typesOk
-  io.mReadAddr0 := Mux(isScalar, ms2, ms1)
+  // ----- 2D matrix multiply (4x4, int32/uint32, N_sq=1) -----
+  val cVec = io.accData.asTypeOf(Vec(16, UInt(32.W)))
+  val signed = ZttType.isSigned(io.adType)
+  def mul32(a: UInt, b: UInt): UInt = {
+    val sp = a.asSInt * b.asSInt
+    val up = a * b
+    Mux(signed, sp.asUInt, up)
+  }
+  val result2D = VecInit(for (i <- 0 until 4; j <- 0 until 4) yield {
+    val products = (0 until 4).map { q =>
+      val av = Mux(transA, aVec(q * 4 + i), aVec(i * 4 + q))
+      val bv = Mux(transB, bVec(j * 4 + q), bVec(q * 4 + j))
+      mul32(av, bv)
+    }
+    val c = cVec(i * 4 + j)
+    val cExt = Mux(signed, Cat(Fill(32, c(31)), c), Cat(0.U(32.W), c))
+    val sum = products.reduce(_ + _)
+    val r = Mux(neg, cExt - sum, cExt + sum)
+    r(31, 0)
+  })
+
+  io.mReadAddr0 := Mux(is2D, ms1, Mux(isScalar, ms2, ms1))
   io.mReadAddr1 := ms2
-  io.mdReadAddr0 := md
+  io.mdReadAddr0 := Mux(is2D, 0.U, md)
   io.mdReadAddr1 := ms1
   io.mdReadAddr2 := ms2
+  io.accReadAddr := Mux(is2D, accIdx(p.accIdxWidth - 1, 0), 0.U)
   io.mWriteAddr := md
-  io.mWriteData := result.asUInt
-  io.mWriteEn := io.owned && supportedTuple
-  io.mUnSet := io.owned && implemented && !typesOk
-  io.illegal := !decoder.io.legal || (io.owned && decoder.io.legal && !implemented)
+  io.mWriteData := Mux(is2D, 0.U, result1D.asUInt)
+  io.mWriteEn := io.owned && is1D && typesOk1D && !indexInvalid
+  io.accAddr := accIdx(p.accIdxWidth - 1, 0)
+  io.accWriteData := Mux(is2D, result2D.asUInt, 0.U)
+  io.accWen := io.owned && is2D && typesOk2D && !indexInvalid
+  io.mUnSet := io.owned && implemented && !indexInvalid && !supportedTuple
+  io.illegal := !decoder.io.legal ||
+    (io.owned && decoder.io.legal && !implemented) ||
+    (io.owned && implemented && indexInvalid)
   io.gprWen := false.B
   io.gprData := 0.U
 }
