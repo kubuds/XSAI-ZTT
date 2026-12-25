@@ -205,16 +205,21 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val isFrintz = decoder.io.op === ZttOp.mfrintzEw
   val isFrint = isFrintm || isFrintn || isFrintp || isFrintz
 
+  val isLdexp = decoder.io.op === ZttOp.mldexpEw || decoder.io.op === ZttOp.mldexpEwX
+  val isLdexpX = decoder.io.op === ZttOp.mldexpEwX
+  val isRdexp = decoder.io.op === ZttOp.mrdexpEw
+  val isScale = isLdexp || isRdexp
+
   val transA = isMmulat || isMmulatNeg
   val transB = isMmulbt || isMmulbtNeg
   val neg = isMmulaccNeg || isMmulatNeg || isMmulbtNeg
-  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith || isReduce || isPerm || isPerm2 || isZip || isMove || isFrint
+  val implemented = is1D || is2D || isBitwise || isCompare || isState || isArith || isReduce || isPerm || isPerm2 || isZip || isMove || isFrint || isScale
 
   val mSrc1M = (is1D && !isScalar) || (isBitwise && !isX) ||
-    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX) || isReduce || isPerm2 || isZip || isMconv || isFrint
-  val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB || isPerm || isPerm2 || isZip || isMmoveXM
+    (isCompare && !isCmpX) || is2D || isMmovAM || isMmovMM || (isArith && !isArithX) || isReduce || isPerm2 || isZip || isMconv || isFrint || (isScale && !isLdexpX)
+  val mSrc2M = is1D || isBitwise || isCompare || is2D || isArithWithB || isPerm || isPerm2 || isZip || isMmoveXM || isScale
   val mDestM = is1D || isBitwise || isCompare || isMmovMA || isMmovMM ||
-    isMrowid || isMcolid || isMzeroM || isArith || isReduce || isPerm || isPerm2 || isMmoveMX || isMbcast || isMconv || isFrint
+    isMrowid || isMcolid || isMzeroM || isArith || isReduce || isPerm || isPerm2 || isMmoveMX || isMbcast || isMconv || isFrint || isScale
   val accDest = is2D || isMmovAM || isMzeroAcc
   val accSrc = isMmovMA
   val permIndexInvalid = isPermBcast && (io.rs1(31, 0) >= p.n.U)
@@ -269,6 +274,9 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     ZttType.isInt32(io.md2) && io.md0 === io.md1
   val typesOkZip = ZttType.isInt32(io.md1) && ZttType.isInt32(io.md2) && io.md1 === io.md2
   val typesOkFrint = ZttType.isFP32(io.md0) && ZttType.isFP32(io.md1) && io.md0 === io.md1
+  val typesOkScale = Mux(isLdexpX,
+    ZttType.isFP32(io.md0) && ZttType.isFP32(io.md2),
+    ZttType.isFP32(io.md0) && ZttType.isFP32(io.md1) && ZttType.isInt32(io.md2))
   val typesOkMove = Mux(isMbcast,
     ZttType.isInt32(io.md0) && ZttType.isInt32(io.rs2(31, 0)) && io.md0 === io.rs2(31, 0),
     Mux(isMconv,
@@ -278,7 +286,8 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     Mux(isCompare, typesOkCmp, Mux(isBitwise, typesOkBit,
       Mux(isArith, typesOkArith, Mux(isReduce, typesOkReduce,
         Mux(isPerm, typesOkPerm, Mux(isPerm2, typesOkPerm2,
-          Mux(isZip, typesOkZip, Mux(isMove, typesOkMove, Mux(isFrint, typesOkFrint, typesOk1D)))))))))))
+          Mux(isZip, typesOkZip, Mux(isMove, typesOkMove, Mux(isFrint, typesOkFrint,
+            Mux(isScale, typesOkScale, typesOk1D))))))))))))
 
   // ----- 1D elementwise -----
   val aVec = io.mData0.asTypeOf(Vec(16, UInt(32.W)))
@@ -384,7 +393,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     val shiftClamped = Mux(shift > 24.U, 24.U(9.W), shift)
     val intPart = sig >> shiftClamped
     val rem = sig - (intPart << shiftClamped)(23, 0)
-    val half = Mux(shift >= 25.U, 1.U(25.W) << 24, 1.U(25.W) << (shift - 1.U))
+    val half = Mux(shift >= 25.U, 1.U(25.W) << 24, 1.U(25.W) << (shift(4, 0) - 1.U))
     val rem25 = Cat(0.U(1.W), rem)
     val roundEven = (rem25 > half) || ((rem25 === half) && intPart(0))
     val roundDown = rem =/= 0.U
@@ -404,6 +413,42 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val mode = Mux(isFrintm, 0.U, Mux(isFrintn, 1.U, Mux(isFrintp, 2.U, 3.U)))
   val resultFrint = VecInit((0 until 16).map { i =>
     roundFp32Integral(aVec(i), mode)
+  })
+
+  def ldexpFp32(a: UInt, b: SInt, negate: Bool): UInt = {
+    val sign = a(31)
+    val exp = a(30, 23)
+    val frac = a(22, 0)
+    val bExt34 = Cat(Fill(2, b(31)), b).asSInt
+    val bEff = Mux(negate, -bExt34, bExt34)
+    val zeroIn = exp === 0.U && frac === 0.U
+    val specialIn = exp === 255.U
+    val mant = Mux(exp === 0.U, frac, Cat(1.U(1.W), frac))
+    val eBase = Mux(exp === 0.U, 1.U(9.W), exp)
+    val e = eBase.asSInt + bEff
+    val msbM = Mux(mant === 0.U, 23.U, 23.U - PriorityEncoder(mant.asBools.reverse))
+    val lShift = 23.U - msbM
+    val mantN = (mant << lShift)(23, 0)
+    val eN = e - lShift.pad(34).asSInt
+    val normalOut = Cat(sign, eN(7, 0), mantN(22, 0))
+    val overflowOut = Cat(sign, 255.U(8.W), 0.U(23.W))
+    val shift = 1.U(34.W) - eN.asUInt
+    val shiftClamped = Mux(shift > 24.U, 24.U(5.W), shift(4, 0))
+    val q = mantN >> shiftClamped
+    val rem = mantN - ((q << shiftClamped)(23, 0))
+    val half = Mux(shift >= 25.U, 1.U(25.W) << 24, 1.U(25.W) << (shift(4, 0) - 1.U))
+    val rem25 = Cat(0.U(1.W), rem)
+    val roundEven = (rem25 > half) || ((rem25 === half) && q(0))
+    val qR = Cat(0.U(1.W), q) + roundEven
+    val minNormal = qR === (1.U(25.W) << 23)
+    val subOut = Mux(minNormal, Cat(sign, 1.U(8.W), 0.U(23.W)), Cat(sign, 0.U(8.W), qR(22, 0)))
+    val under = Mux(eN > 0.S, normalOut, subOut)
+    Mux(zeroIn || specialIn, a, Mux(eN >= 255.S, overflowOut, under))
+  }
+  val resultScale = VecInit((0 until 16).map { i =>
+    val av = aVec(i)
+    val bv = Mux(isLdexpX, Cat(Fill(2, io.rs1(31)), io.rs1(31, 0)).asSInt, bVec(i).asSInt)
+    ldexpFp32(av, bv, isRdexp)
   })
 
   val oldM8 = io.mData2.asTypeOf(Vec(64, UInt(8.W)))
@@ -592,13 +637,14 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
       Mux(isArith, resultArith.asUInt, Mux(isReduce, resultReduce.asUInt,
         Mux(isPerm, resultPerm.asUInt, Mux(isPerm2, resultPerm2.asUInt,
           Mux(isZip, zipResult0.asUInt, Mux(isMove, moveResultM,
-            Mux(isFrint, resultFrint.asUInt, result1D.asUInt)))))))))))
+            Mux(isFrint, resultFrint.asUInt, Mux(isScale, resultScale.asUInt, result1D.asUInt))))))))))))
   io.mWriteEn := io.owned && (
     (is1D && typesOk1D) || (isBitwise && typesOkBit) || (isCompare && typesOkCmp) ||
     (isState && mDestM && typesOkState) || (isArith && typesOkArith) ||
     (isReduce && typesOkReduce) || (isPerm && typesOkPerm) ||
     (isPerm2 && typesOkPerm2) || (isZip && typesOkZip) ||
-    (isMmoveMX) || ((isMbcast || isMconv) && typesOkMove) || (isFrint && typesOkFrint)
+    (isMmoveMX) || ((isMbcast || isMconv) && typesOkMove) || (isFrint && typesOkFrint) ||
+    (isScale && typesOkScale)
   ) && !indexInvalid
   io.mWriteEn1 := io.owned && isZip && typesOkZip && !indexInvalid
   io.mWriteAddr1 := ms2

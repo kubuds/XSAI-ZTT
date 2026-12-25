@@ -203,6 +203,16 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - This is the first FP32 datatype support in the prototype; general FP32
   arithmetic and the Elementwise Math group remain.
 
+## FP32 exponent scaling
+
+- `mldexp.ew`, `mldexp.ew.x` and `mrdexp.ew` are implemented for FP32
+  elements with an integer exponent.
+- The path normalizes subnormal inputs, scales the exponent, preserves signed
+  zero and infinity, handles overflow to infinity, and rounds subnormal
+  results once to nearest-even.
+- `mldexpacc.ew`, `mldexpacc.ew.x` and `mrdexpacc.ew` still need an FP32 add
+  path.
+
 ## Next increments
 
 The planned sequence is documented in
