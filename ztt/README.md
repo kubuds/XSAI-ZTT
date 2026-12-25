@@ -287,6 +287,18 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - `ZttCore` now supplies the second M source, its datatype, the scalar and the
   scalar datatype through the math command path.
 
+## FP32 sine and cosine
+
+- `msin.ew` and `mcos.ew` are implemented in `ZttMath`.
+- Input is range-reduced by multiplying with 1/(2*pi), flooring and taking the
+  fractional part; a 1025-entry Q2.23 sine/cosine table with linear
+  interpolation supplies the result.
+- Tests use a 256-ULP / 1e-6 absolute tolerance and cover zero, +/-pi/2, pi,
+  +/-2*pi and larger finite arguments.
+- Accuracy is implementation-defined; the 1024-segment linear table shows
+  errors on the order of tens of ULP away from zero and ~1e-7 absolute near
+  zero for this prototype.
+
 ## Next increments
 
 The planned sequence is documented in
