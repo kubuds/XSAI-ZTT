@@ -93,13 +93,14 @@ claim about XSAI's eventual LSU latency.
 
 ## Limitations and open work
 
-- The Ztt decode table, ZttFU, BJU3 ExeUnit and full XSAI Backend are integrated
-  at the RTL/elaboration level, but there is no functional issue-queue/ROB
-  execution run yet.  The standalone Ztt core and `ZttLocalMem` are still used
-  for memory functional verification.
-- The production memory endpoint is not connected: memory has no translation,
-  protection, access-fault, multi-cycle response or ordering support in the
-  XSAI path.
+- The Ztt decode table, ZttFU, BJU3 ExeUnit, full XSAI Backend and a
+  MemBlock-side TileLink memory engine are integrated at the RTL/elaboration
+  level, but there is no functional issue-queue/ROB execution run yet.  The
+  standalone Ztt core and `ZttLocalMem` are still used for verification-only
+  local memory tests.
+- The TL memory engine currently uses physical addresses directly: there is no
+  TLB translation, PMP/access-fault, multi-cycle ordering/replay or ROB
+  exception support in the XSAI path yet.
 - The implemented datatype baseline includes int32, packed int8/int16 for
   mpack/munpack, and FP32 for mfrint, the ldexp/redexp family, reciprocal/
   square-root, log2, exp2, sin/cos and tanh.  FP32 general arithmetic/matrix,

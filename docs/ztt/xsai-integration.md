@@ -79,10 +79,12 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
   bookkeeping.  The uncertain-latency setting is covered by a config test; the
   single-FU ExeUnit tests use Verilator because uncertain latency enables the
   clock gate path.
-- The local memory is a verification harness only; the production Ztt
-  configuration still has no XSAI LSU connection.  `ZttIntegrationTest`
-  also reports direct `ZttFU` issue latencies for management, 2D integer and
-  `mexp2` operations.
+- `ZttLocalMem` is a verification harness only.  Production `ZttCfg` uses the
+  external memory port, threaded through `ExeUnit`, `ExuBlock` and `Backend`
+  to `MemBlock`.  `ZttMemEngine` turns each beat into a TileLink
+  Get/PutPartial on the uncached L2 xbar; it does not use the XSAI LSU/TLB yet.
+  `ZttIntegrationTest` also reports direct `ZttFU` issue latencies for
+  management, 2D integer and `mexp2` operations.
 - `DecodedInst.imm` is widened to 32 bits so the raw Ztt instruction is not
   truncated before issue; `ZttXSDecoder` now sets `xWen` only for encodings
   that actually write an X register.
@@ -90,13 +92,14 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
   are now decoded to `FuType.ztt` and executed by `ZttCore`, which uses the
   internal ZttState for read-modify-write semantics.  This is a Ztt-specific
   decode override, not a connection to the XSAI CSR unit.
-- Memory is still not wired into the XSAI LSU.  A `ZttLocalMem` verification
-  scratch memory exists behind `FuConfig.zttLocalMem` (default false) and a
-  test-only `ZttCfg.copy(zttLocalMem = true)`; it validates the Ztt memory data
-  path but is not system memory.  The production `ZttCfg` leaves the memory
-  request port unready.  The configuration is a
-  bring-up scaffold, not a usable full Ztt core yet.
-- No Ztt unit is instantiated in the XSAI decode/issue/ROB/LSU pipeline.
+- `ZttMemEngine` is attached to `MemBlock.uncache_xbar`, and `XSCore` connects
+  `backend.io.zttMem` to `memBlock.io.zttMem`.  The path uses physical
+  addresses directly; TLB translation, PMP/access faults, ordering, replay and
+  ROB exception propagation remain open.  `ZttLocalMem` remains only for the
+  verification-only local-memory tests.
+- Ztt decode, `ZttFU`, BJU3/ExeUnit, `Backend` and `MemBlock` are integrated.
+  Functional issue-queue/ROB execution and a closed full-core SoC run are still
+  missing.
 
 ## Structural constraint
 
@@ -124,30 +127,32 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 3. **Prototype-only distinct opcode**.  Useful for bring-up but not a
    specification-conforming v0.6 implementation.
 
-## Required native-integration work
+## Integration status and remaining work
 
-- Decode all 138 v0.6 encodings (including scalar/immediate forms) into a
-  stable Ztt FU issue format.
-- Add a Ztt FU/ROB path with a stall/ready protocol for memory and multi-cycle
-  math instructions; `ZttFU` is the wrapper, but decode, issue-queue
-  registration and the ROB completion path are still needed.
-- Bring ownership, `Md`/`Ad` and the seven CSRs into the XSAI CSR/privilege
-  path, or define a coprocessor CSR window with the same semantics.
-- Read GPR operands and write `rd` through the normal issue/writeback path.
-- Attach the memory operations to the XSAI LSU so translation, protection,
-  access faults and ordering are handled by the core.
-- Run the legacy matrix FVs only with legacy enabled; run Ztt tests in a
-  separate configuration.
-- Replace the interim IP-level performance numbers with a real XSAI benchmark
-  once the issue and LSU paths are connected.
+- 138 encodings decode to `FuType.ztt`/`IMM_ZTT`; done.
+- `ZttFU` is in BJU3, and ExeUnit/Backend elaboration plus direct ExeUnit
+  execution pass; a functional issue-queue/ROB run remains.
+- Ownership, `Md`/`Ad` and the Ztt CSR window are implemented inside the Ztt
+  state/CSR path, not the XSAI CSR unit; privilege/MS behavior and real
+  ROB exception semantics remain.
+- GPR operand read and `rd` writeback work through `ZttFU`/ExeUnit; full
+  issue/writeback/ROB integration remains unverified.
+- Memory uses `ZttMemEngine` on the uncached TL path; TLB translation,
+  protection, access faults, ordering and replay remain.
+- Legacy matrix decode is replaced when `HasZtt` is set; legacy matrix CSRs are
+  no longer decoded in Ztt mode.
+- Performance is measured at the FU, ExeUnit and TL/TLRAM boundaries; a
+  full-core benchmark remains.
 
 ## Current regression status
 
-The root XSAI mill build now also exposes a `ztt` module and a nested
-`ztt.test` target that compile the same sources/tests from the main repository
-build (`mill ztt.compile`, `mill ztt.test.testOnly ztt.ZttDecoderTest`).  This
-is build-level integration only; no XSAI core module instantiates Ztt yet.
-
-The standalone Ztt regression is green at 62 direct tests.  The XSAI baseline
-`DecodeUnitTest` was green before these standalone additions; no XSAI core RTL
-in this branch has yet been changed to instantiate Ztt.
+The standalone Ztt regression is green at 62 tests and the XSAI Ztt integration
+suite at 47 tests.  The full 16-test `ZttIntegrationTest` class passed in about
+55 minutes on the current tree; the remaining integration classes were run
+individually.  The root XSAI mill build also exposes a `ztt` module and
+nested `ztt.test` target that compile the same sources/tests
+(`mill ztt.compile`, `mill ztt.test.testOnly ztt.ZttDecoderTest`).  Decode,
+`ZttFU`, ExeUnit, Backend and the MemBlock TL memory path are exercised by the
+integration tests.  Full `XSCore`/SoC elaboration is not possible in a unit
+test because the graph needs the L2/SoC managers and interrupt sources, and
+there is no functional issue/ROB harness.
