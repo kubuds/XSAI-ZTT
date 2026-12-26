@@ -28,9 +28,10 @@
   M registers with `madd.ew` before reading the result back to GPR, and checks
   an FP32 `mexp2.ew` result (`2^1 = 2`) through M and GPR.  CSR coverage also
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
-  (`ameown`) illegal-write checks.
-- The XSAI integration test suite is green at 15 tests, including a
-  store/load square roundtrip through `ZttLocalMem`.
+  (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
+  sequence checks the 2D matrix multiply path (all-ones A and B give 4).
+- The XSAI integration test suite is green at 16 tests, including a 4x4 2D
+  matrix multiply and a store/load square roundtrip through `ZttLocalMem`.
 - The local memory is a verification harness only; the production Ztt
   configuration still has no XSAI LSU connection.  `ZttIntegrationTest`
   also reports direct `ZttFU` issue latencies for management, 2D integer and

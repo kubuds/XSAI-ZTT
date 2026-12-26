@@ -210,6 +210,24 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "ZttFU" should "execute a 2D matrix multiply accumulate" in {
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      for (m <- 0 to 2) {
+        issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(m) << 7), rs1 = ZttType.int32)
+      }
+      issueRaw(dut, ZttDecode.byName("asettyp").value, rs1 = ZttType.int32)
+      for (m <- 0 to 1; pos <- 0 until 16) {
+        issueRaw(dut, ZttDecode.byName("mmove32.m.x").value | (BigInt(m) << 7), rs1 = pos, rs2 = 1L)
+      }
+      issueRaw(dut, ZttDecode.byName("mmulacc.2d").value | (BigInt(1) << 20))
+      issueRaw(dut, ZttDecode.byName("mmov.m.a").value | (BigInt(2) << 7))
+      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      assert(readWen, "2D result read should write GPR")
+      assert(data == 4L, s"2D GEMM result=${data.toString(16)}")
+    }
+  }
+
   "ZttXSDecoder" should "map all 138 encodings to FuType.ztt and IMM_ZTT" in {
     val table = ZttXSDecoder.zttTable
     assert(table.length == 138, s"expected 138 entries, got ${table.length}")
