@@ -85,7 +85,7 @@ object FuType extends OHEnumeration {
   // AME Ztt v0.6
   val ztt = addType(name = "ztt")
 
-  val intArithAll = Seq(jmp, brh, i2f, i2v, csr, alu, mul, div, fence, bku)
+  val intArithAll = Seq(jmp, brh, i2f, i2v, csr, alu, mul, div, fence, bku, ztt)
   // dq0 includes int's iq0 and iq1
   // dq1 includes int's iq2 and iq3
   def dq0OHTypeSeq(implicit p: Parameters): Seq[Seq[OHType]] = {

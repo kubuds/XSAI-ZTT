@@ -37,6 +37,9 @@
 - The legacy XSAI matrix CSRs share the Ztt CSR addresses, so the legacy
   `tlenb`/`trlenb`/`alenb`/`msync`/`mtilem` decode overrides are disabled when
   `HasZtt` is set.
+- `ZttCfg` uses uncertain latency because Ztt operations take different numbers
+  of cycles, and `FuType.ztt` is classified as an integer FU for pipeline
+  bookkeeping.
 - The local memory is a verification harness only; the production Ztt
   configuration still has no XSAI LSU connection.  `ZttIntegrationTest`
   also reports direct `ZttFU` issue latencies for management, 2D integer and
