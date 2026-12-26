@@ -80,7 +80,8 @@ offsets 0 and 4, checking the TL byte-lane handling, and checks two Ztt engines
 sharing a `TLXbar` with overlapping client source ranges.
 `ZttMemPathIntegrationTest` runs a ZttFU `mss.1r` store and `mls.1r` load
 through the TL engine and a TLRAM, verifying the architectural data path from
-the FU to a TL manager.  It uses Verilator because the Treadle run of the
+the FU to a TL manager.  `ZttExeUnitTlMemTest` repeats the roundtrip through an
+ExeUnit, validating the execute-unit memory-port route with the real TL engine.  It uses Verilator because the Treadle run of the
 same path is impractically slow.  `ZttExeUnitMemPortTest`
 drives a 16-beat `mls.1r` load against a testbench model, and
 `ZttBackendElabTest` confirms the port threads through the backend.
