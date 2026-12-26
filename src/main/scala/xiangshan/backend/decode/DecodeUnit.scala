@@ -773,6 +773,15 @@ case class Imm_MATRIXREG() extends Imm(9){
   }
 }
 
+// Raw Ztt instruction carried through the immediate path.
+case class Imm_ZTT() extends Imm(32){
+  override def do_toImm32(minBits: UInt): UInt = minBits
+
+  override def minBitsFromInstr(instr: UInt): UInt = {
+    instr(31, 0)
+  }
+}
+
 object ImmUnion {
   val I = Imm_I()
   val S = Imm_S()
@@ -791,6 +800,7 @@ object ImmUnion {
   val MSETVAL = Imm_MSETVAL()
   val CSRCONST = Imm_CSRCONST()
   val MATRIXREG = Imm_MATRIXREG()
+  val ZTT = Imm_ZTT()
 
   // do not add special type lui32 to this, keep ImmUnion max len being 20.
   val imms = Seq(I, S, B, U, J, Z, B6, OPIVIS, OPIVIU, VSETVLI, VSETIVLI, VRORVI, MSET, MSETVAL, CSRCONST, MATRIXREG)
@@ -811,8 +821,9 @@ object ImmUnion {
     SelImm.IMM_MSET,
     SelImm.IMM_MSETVAL,
     SelImm.IMM_CSRCONST,
-    SelImm.IMM_MATRIXREG
-  ).zip(imms)
+    SelImm.IMM_MATRIXREG,
+    SelImm.IMM_ZTT
+  ).zip(imms :+ ZTT)
   println(s"ImmUnion max len: $maxLen")
 }
 
