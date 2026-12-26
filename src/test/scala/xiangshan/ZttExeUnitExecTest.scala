@@ -71,7 +71,7 @@ class ZttExeUnitExecTest extends AnyFlatSpec with ChiselScalatestTester {
     )
     params.backendParam = p(XSCoreParamsKey).backendParams
     val exu = LazyModule(new ExeUnit(params)(p))
-    test(exu.module) { dut =>
+    test(exu.module).withAnnotations(Seq(VerilatorBackendAnnotation)) { dut =>
       val raw = ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7)
       dut.io.in.valid.poke(false.B)
       dut.io.in.bits.fuType.poke(FuType.ztt.ohid.U)

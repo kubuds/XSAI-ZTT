@@ -30,12 +30,13 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 39 tests, including an
+- The XSAI integration test suite is green at 40 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
   decode test, a full `Backend` elaboration with `ZttCfg` in BJU3, a BJU3
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
   acquire tests, a back-to-back ExeUnit state/roundtrip sequence, an
-  `ExeUnit` external-memory-port 1r beat test, an `XSCore` DTS-binding
+  `ExeUnit` external-memory-port 1r beat test, a `ZttCfg` uncertain-latency
+  config test, an `XSCore` DTS-binding
   construction test, a 4x4 2D matrix multiply, row-sum/column-max reductions
   and row-prefix sums through ZttFU, int8-packed to int32 `munpack.ew.x` and
   int32 to packed int8 `mpack.ew.x` tests through ZttFU, an `amestatus.UN`
@@ -74,7 +75,9 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
   `HasZtt` is set.
 - `ZttCfg` uses uncertain latency because Ztt operations take different numbers
   of cycles, and `FuType.ztt` is classified as an integer FU for pipeline
-  bookkeeping.
+  bookkeeping.  The uncertain-latency setting is covered by a config test; the
+  single-FU ExeUnit tests use Verilator because uncertain latency enables the
+  clock gate path.
 - The local memory is a verification harness only; the production Ztt
   configuration still has no XSAI LSU connection.  `ZttIntegrationTest`
   also reports direct `ZttFU` issue latencies for management, 2D integer and

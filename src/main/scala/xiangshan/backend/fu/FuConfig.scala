@@ -518,7 +518,7 @@ object FuConfig {
     piped = false,
     maybeBlock = true,
     writeIntRf = true,
-    latency = CertainLatency(0),
+    latency = UncertainLatency(),
     exceptionOut = Seq(illegalInstr),
 
   )

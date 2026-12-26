@@ -59,7 +59,7 @@ class ZttExeUnitBackToBackTest extends AnyFlatSpec with ChiselScalatestTester {
       (data, wen)
     }
 
-    test(exu.module) { dut =>
+    test(exu.module).withAnnotations(Seq(VerilatorBackendAnnotation)) { dut =>
       dut.io.in.valid.poke(false.B)
       dut.io.out.ready.poke(true.B)
       dut.io.flush.valid.poke(false.B)

@@ -20,6 +20,10 @@ class ZttExeUnitTest extends AnyFlatSpec {
   })
   implicit val schdType: SchedulerType = IntScheduler()
 
+  "FuConfig.ZttCfg" should "use uncertain latency" in {
+    assert(ZttCfg.latency.latencyVal.isEmpty, s"ZttCfg latency=${ZttCfg.latency.latencyVal}")
+  }
+
   "ZttConfig" should "provide the execute-unit configuration keys" in {
     assert(!p(LogUtilsOptionsKey).enableDebug)
     assert(!p(PerfCounterOptionsKey).enablePerfPrint)
