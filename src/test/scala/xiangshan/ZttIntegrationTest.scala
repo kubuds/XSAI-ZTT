@@ -164,6 +164,19 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "ZttFU" should "produce an mexp2 result in M" in {
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      issueRaw(dut, ZttDecode.byName("msettyp").value, rs1 = ZttType.fp32)
+      issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(2) << 7), rs1 = ZttType.fp32)
+      issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = 0x3f800000L)
+      issueRaw(dut, ZttDecode.byName("mexp2.ew").value | (BigInt(2) << 7))
+      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      assert(readWen, "mexp2 result read should write GPR")
+      assert(data == 0x40000000L, s"mexp2(1.0)=${data.toString(16)}")
+    }
+  }
+
   "ZttXSDecoder" should "map all 138 encodings to FuType.ztt and IMM_ZTT" in {
     val table = ZttXSDecoder.zttTable
     assert(table.length == 138, s"expected 138 entries, got ${table.length}")

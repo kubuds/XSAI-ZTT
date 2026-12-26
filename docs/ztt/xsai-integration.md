@@ -24,9 +24,10 @@
   `FuType.ztt`/`IMM_ZTT`, checks that the full raw instruction survives decode,
   checks GPR-write advertisement (only `ame.acquire`, `agettyp`, `mgettyp` and
   `mmove*.x.m`), executes raw `ame.acquire`, `msettyp` and `mgettyp` through
-  `ZttFU`, performs a scalar-to-M-to-scalar `mmove32` roundtrip, and adds two
-  M registers with `madd.ew` before reading the result back to GPR.
-- The XSAI integration test suite is green at 12 tests.  `ZttIntegrationTest`
+  `ZttFU`, performs a scalar-to-M-to-scalar `mmove32` roundtrip, adds two
+  M registers with `madd.ew` before reading the result back to GPR, and checks
+  an FP32 `mexp2.ew` result (`2^1 = 2`) through M and GPR.
+- The XSAI integration test suite is green at 13 tests.  `ZttIntegrationTest`
   also reports direct `ZttFU` issue latencies for management, 2D integer and
   `mexp2` operations.
 - `DecodedInst.imm` is widened to 32 bits so the raw Ztt instruction is not
