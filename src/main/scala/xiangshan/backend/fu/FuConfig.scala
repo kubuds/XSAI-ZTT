@@ -506,6 +506,21 @@ object FuConfig {
     immType = Set(SelImm.IMM_MATRIXREG)
   )
 
+  val ZttCfg: FuConfig = FuConfig(
+    name = "ztt",
+    fuType = FuType.ztt,
+    fuGen = (p: Parameters, cfg: FuConfig) => Module(new ZttFU(cfg)(p).suggestName("Ztt")),
+    srcData = Seq(
+      Seq(IntData(), IntData()),
+    ),
+    piped = false,
+    maybeBlock = true,
+    writeIntRf = true,
+    latency = CertainLatency(0),
+    exceptionOut = Seq(illegalInstr),
+
+  )
+
   val LduCfg: FuConfig = FuConfig (
     name = "ldu",
     fuType = FuType.ldu,
@@ -973,7 +988,7 @@ object FuConfig {
     FaluCfg, FmacCfg, FcvtCfg, FdivCfg,
     VfaluCfg, VfmaCfg, VfcvtCfg, Vfexp2Cfg, HyldaCfg, HystaCfg,
     MSetMtilexRiWmfCfg, MSetMtilexRmfWmfCfg, McfgCfg,
-    MmaCfg, MarithCfg, MlsCfg,
+    MmaCfg, MarithCfg, MlsCfg, ZttCfg,
   )
 
   def VecArithFuConfigs = Seq(

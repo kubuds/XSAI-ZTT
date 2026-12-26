@@ -326,6 +326,8 @@ trait XiangShanModule extends ScalaModule {
 
   def zhujiangCompatModule: ScalaModule
 
+  def zttModule: ScalaModule
+
   override def moduleDeps = super.moduleDeps ++ Seq(
     rocketModule,
     difftestModule,
@@ -337,7 +339,8 @@ trait XiangShanModule extends ScalaModule {
     macrosModule,
     chiselIOPMPModule,
     cuteModule,
-    zhujiangCompatModule
+    zhujiangCompatModule,
+    zttModule
   )
 
   val resourcesPATH = pwd.toString() + "/src/main/resources"
@@ -371,6 +374,7 @@ object xiangshan extends XiangShanModule with HasChisel with ScalafmtModule {
   def cuteModule = CUTE
 
   def zhujiangCompatModule = zhujiangCompat
+  def zttModule = ztt
 
   // properties may be changed by user. Use `Task.Input` here.
   def forkArgsTask = Task.Input {

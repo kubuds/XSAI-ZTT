@@ -10,6 +10,11 @@
 - `ZttIssue` now wraps the core with one valid/ready/done instruction interface
   and routes each instruction to the correct internal path.  This is the
   intended instruction-side boundary for an XSAI functional-unit wrapper.
+- A first XSAI-side wrapper exists: `FuType.ztt`, `FuConfig.ZttCfg` and
+  `wrapper.ZttFU`.  It wraps `ZttIssue`, carries the raw 32-bit instruction in
+  the immediate field and returns a held 64-bit GPR result.  It is not yet
+  instantiated by an issue queue, has no decoder entry, and does not connect
+  memory or CSR so those instructions are not usable through this wrapper yet.
 - No Ztt unit is instantiated in the XSAI decode/issue/ROB/LSU pipeline.
 
 ## Structural constraint
@@ -43,8 +48,8 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 - Decode all 138 v0.6 encodings (including scalar/immediate forms) into a
   stable Ztt FU issue format.
 - Add a Ztt FU/ROB path with a stall/ready protocol for memory and multi-cycle
-  math instructions; `ZttIssue` now provides that one instruction stream, but a
-  real XSAI functional-unit wrapper and ROB completion path are still needed.
+  math instructions; `ZttFU` is the wrapper, but decode, issue-queue
+  registration and the ROB completion path are still needed.
 - Bring ownership, `Md`/`Ad` and the seven CSRs into the XSAI CSR/privilege
   path, or define a coprocessor CSR window with the same semantics.
 - Read GPR operands and write `rd` through the normal issue/writeback path.
