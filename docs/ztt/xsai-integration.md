@@ -30,17 +30,35 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 23 tests, including an
+- The XSAI integration test suite is green at 24 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
   decode test, a full `Backend` elaboration with `ZttCfg` in BJU3, a BJU3
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
-  acquire tests, a 4x4 2D matrix multiply and a store/load square roundtrip
-  through `ZttLocalMem`.
+  acquire tests, an `XSCore` DTS-binding construction test, a 4x4 2D matrix
+  multiply and a store/load square roundtrip through `ZttLocalMem`.
 - Tests that need a stable `BackendParams` must store one `XSCoreParameters`
   value and return it from the `XSCoreParamsKey` partial.  Building a fresh
   `.copy(...)` on every `p(XSCoreParamsKey)` lookup gives each query its own
   lazy `backendParams`, so the wakeup mutations made by `Backend` are not
   visible to later child modules.
+
+## Standalone full-core elaboration boundary
+
+The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
+`XSTileWrap` cannot be closed standalone with the current test configuration:
+
+- `XSCore` has `HasXSDts`, which calls RocketChip `ResourceBinding` in its
+  constructor and therefore needs an enclosing `BindingScope`.  A test wrapper
+  that extends `LazyModule with BindingScope` satisfies this; the
+  `ZttCoreElabTest` checks that construction and DTS binding work.
+- Elaborating `XSCore` alone then fails Diplomacy because
+  `memBlock.frontendBridge.instr_uncache_node` needs a manager.  `XSTile`
+  connects it to `l2top.i_mmio_port`, so `XSCore` is not a closed graph.
+- `XSTile` alone fails on `l2top.tile.clint_int_node`, because `XSTileWrap` /
+  the SoC top supplies the CLINT IRQ source.
+- A full-core verification therefore requires a closed SoC top-level graph
+  (including `XSTileWrap`, interrupt sources and the L2/SoC interconnect), not
+  just `XSCore` or `XSTile` in a unit test.
 - `ZttConfig` also supplies `DebugOptionsKey`; the execute-unit test checks the
   LogUtils/PerfCounter/Debug configuration keys while elaborating BJU3.
 - The legacy XSAI matrix CSRs share the Ztt CSR addresses, so the legacy
