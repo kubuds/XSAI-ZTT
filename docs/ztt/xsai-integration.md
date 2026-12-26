@@ -30,10 +30,11 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 20 tests, including an
+- The XSAI integration test suite is green at 21 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
-  decode test, a BJU3 `ExeUnit` elaboration with `ZttCfg`, a 4x4 2D matrix
-  multiply and a store/load square roundtrip through `ZttLocalMem`.
+  decode test, a BJU3 `ExeUnit` elaboration with `ZttCfg`, a single-FU Ztt
+  `ExeUnit` functional acquire test, a 4x4 2D matrix multiply and a
+  store/load square roundtrip through `ZttLocalMem`.
 - `ZttConfig` also supplies `DebugOptionsKey`; the execute-unit test checks the
   LogUtils/PerfCounter/Debug configuration keys while elaborating BJU3.
 - The legacy XSAI matrix CSRs share the Ztt CSR addresses, so the legacy
