@@ -1,15 +1,16 @@
 # Ztt v0.6 IP and XSAI integration
 
 This subproject contains the Ztt v0.6 IP and its XSAI integration.  The Ztt
-decode table, `ZttFU`, BJU3 execute unit and full XSAI `Backend` are wired and
-elaboration-tested.  Native production memory, functional issue-queue/ROB
-execution and a closed full-core SoC run remain open; `ZttLocalMem` is a
-verification-only stand-in.
+decode table, `ZttFU`, BJU3 execute unit, full XSAI `Backend`, and a
+MemBlock-side TileLink memory engine are wired.  Functional issue-queue/ROB
+execution, TLB/permission/ordering semantics, and a closed full-core SoC run
+remain open; `ZttLocalMem` is a verification-only stand-in.
 
 Current integration status and test commands are summarized in
-`docs/ztt/xsai-integration.md`.  The XSAI integration test suite has 25 tests:
+`docs/ztt/xsai-integration.md`.  The XSAI integration test suite has 47 tests:
 138-encoding decode, the 42-entry CSR window, FU/ExeUnit execution, a 2D GEMM,
-row/column reductions, local-memory roundtrip, and full-Backend elaboration.
+reductions and prefix, packed-type conversion, gather/zip/compare, TL memory
+engine and `ZttMemEngine`/`TLRAM` roundtrips, and full-Backend elaboration.
 
 ## Current configuration
 
