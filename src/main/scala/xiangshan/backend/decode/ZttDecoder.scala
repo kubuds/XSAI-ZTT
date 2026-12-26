@@ -26,6 +26,12 @@ object ZttXSDecoder {
     BitPat(bits.toString)
   }
 
+  // Encodings whose destination is an X register rather than an M/Acc operand.
+  private val gprWriters = Set(
+    "ame.acquire", "agettyp", "mgettyp",
+    "mmove8.x.m", "mmove16.x.m", "mmove32.x.m", "mmove64.x.m"
+  )
+
   val table: Array[(BitPat, List[BitPat])] = ZttDecode.entries.map { e =>
     toBitPat(e.mask, e.value) -> XSDecode(
       src1 = SrcType.reg,
@@ -35,7 +41,7 @@ object ZttXSDecoder {
       fuOp = FuOpType.X,
       selImm = SelImm.IMM_ZTT,
       uopSplitType = UopSplitType.X,
-      xWen = true,
+      xWen = gprWriters.contains(e.name),
       noSpec = true
     ).generate()
   }.toArray

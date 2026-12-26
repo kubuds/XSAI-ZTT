@@ -21,8 +21,13 @@
   enables it.  `ZttCfg` is added to the BJU3 execute unit when `HasZtt` is set.
 - `ZttIntegrationTest` now elaborates both `ZttFU` and `DecodeUnit` under
   `ZttConfig`, confirms the 138-entry table maps every encoding to
-  `FuType.ztt`/`IMM_ZTT`, and executes a raw `ame.acquire` through `ZttFU`
-  (result 1 and GPR writeback).
+  `FuType.ztt`/`IMM_ZTT`, checks that the full raw instruction survives decode,
+  checks GPR-write advertisement (only `ame.acquire`, `agettyp`, `mgettyp` and
+  `mmove*.x.m`), and executes a raw `ame.acquire` through `ZttFU` (result 1
+  and GPR writeback).
+- `DecodedInst.imm` is widened to 32 bits so the raw Ztt instruction is not
+  truncated before issue; `ZttXSDecoder` now sets `xWen` only for encodings
+  that actually write an X register.
 - Memory and CSR are still not wired into `ZttFU`; instructions using them will
   not complete correctly in this configuration.  The configuration is a
   bring-up scaffold, not a usable full Ztt core yet.

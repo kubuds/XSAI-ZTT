@@ -30,6 +30,27 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "DecodeUnit" should "decode a Ztt instruction with the full raw immediate" in {
+    val raw = ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7)
+    test(new DecodeUnit()) { dut =>
+      dut.io.enq.ctrlFlow.instr.poke(raw.U)
+      dut.io.deq.decodedInst.fuType.expect(FuType.ztt.ohid.U)
+      dut.io.deq.decodedInst.selImm.expect(SelImm.IMM_ZTT)
+      dut.io.deq.decodedInst.imm.expect(raw.U)
+      dut.io.deq.decodedInst.rfWen.expect(true.B)
+    }
+  }
+
+  "DecodeUnit" should "not advertise a GPR write for a matrix destination" in {
+    val raw = ZttDecode.byName("madd.ew").value | (BigInt(3) << 7)
+    test(new DecodeUnit()) { dut =>
+      dut.io.enq.ctrlFlow.instr.poke(raw.U)
+      dut.io.deq.decodedInst.fuType.expect(FuType.ztt.ohid.U)
+      dut.io.deq.decodedInst.imm.expect(raw.U)
+      dut.io.deq.decodedInst.rfWen.expect(false.B)
+    }
+  }
+
   "ZttXSDecoder" should "map all 138 encodings to FuType.ztt and IMM_ZTT" in {
     val table = ZttXSDecoder.table
     assert(table.length == 138, s"expected 138 entries, got ${table.length}")
