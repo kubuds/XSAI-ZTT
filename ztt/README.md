@@ -299,6 +299,15 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   errors on the order of tens of ULP away from zero and ~1e-7 absolute near
   zero for this prototype.
 
+## FP32 hyperbolic tangent
+
+- `mtanh.ew` is implemented in `ZttMath`.
+- The magnitude is mapped to a 1025-entry Q2.23 tanh table over [0,8] with
+  linear interpolation; values outside that range saturate to +/-1.
+- Sign symmetry, signed zero, infinity and NaN are handled explicitly.
+- Tests cover zero, small/large finite values, sign symmetry and saturation
+  with a documented ULP/absolute tolerance.
+
 ## Next increments
 
 The planned sequence is documented in

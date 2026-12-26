@@ -162,6 +162,24 @@ class ZttMathTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "mtanh" should "approximate FP32 hyperbolic tangent" in {
+    val xs = Seq(0.0f, -0.0f, 0.1f, -0.1f, 0.5f, -0.5f, 1.0f, -1.0f,
+      2.0f, -2.0f, 5.0f, -5.0f, 8.0f, -8.0f, 10.0f, -10.0f)
+    test(new ZttMath) { dut =>
+      val data = run(dut, "mtanh.ew", xs)
+      val expected = xs.map(x => f32(Math.tanh(x.toDouble).toFloat))
+      for (i <- xs.indices) {
+        val actual = ((data >> (32 * i)) & BigInt("ffffffff", 16)).toInt
+        val exp = expected(i).toInt
+        val a = java.lang.Float.intBitsToFloat(actual)
+        val e = java.lang.Float.intBitsToFloat(exp)
+        val tol = math.max(256.0 * java.lang.Math.ulp(e), 1.0e-6)
+        assert(math.abs(a.toDouble - e.toDouble) <= tol,
+          s"mtanh lane $i x=${xs(i)} actual=${actual.toHexString} expected=${exp.toHexString}")
+      }
+    }
+  }
+
   "mexp2" should "approximate FP32 powers of two" in {
     val xs = Seq(0.0f, 1.0f, 2.0f, -1.0f, -2.0f, 0.5f, -0.5f, 3.0f,
       10.0f, -10.0f, 128.0f, -150.0f, -149.0f, 0.25f, 1.5f, -3.5f)

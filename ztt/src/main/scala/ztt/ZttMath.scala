@@ -48,7 +48,7 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
     val unSet = Output(Bool())
   })
 
-  private val idle :: issue :: waitResult :: exp2State :: log2State :: trigState :: doneState :: Nil = Enum(7)
+  private val idle :: issue :: waitResult :: exp2State :: log2State :: trigState :: tanhState :: doneState :: Nil = Enum(8)
   val state = RegInit(idle)
   val elem = RegInit(0.U(4.W))
   val buf = RegInit(VecInit(Seq.fill(16)(0.U(32.W))))
@@ -72,6 +72,7 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   val isMsinNow = decoder.io.op === ZttOp.msinEw
   val isMcosNow = decoder.io.op === ZttOp.mcosEw
   val isTrig = isMsinNow || isMcosNow
+  val isMtanhNow = decoder.io.op === ZttOp.mtanhEw
   val isMlog2SubNow = decoder.io.op === ZttOp.mlog2subEw || decoder.io.op === ZttOp.mlog2subEwX
   val isMlog2SubXNow = decoder.io.op === ZttOp.mlog2subEwX
   val isMsubLog2Now = decoder.io.op === ZttOp.msublog2Ew || decoder.io.op === ZttOp.msublog2EwX
@@ -80,7 +81,7 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   val isDerived = isMlog2SubNow || isMsubLog2Now
   val isSqrtNow = decoder.io.op === ZttOp.msqrtEw
   val isRsqrtNow = decoder.io.op === ZttOp.mrsqrtEw
-  val isMathNow = isRecNow || isSqrtNow || isRsqrtNow || isMexp2Now || isMlog2Now || isTrig || isDerived
+  val isMathNow = isRecNow || isSqrtNow || isRsqrtNow || isMexp2Now || isMlog2Now || isTrig || isMtanhNow || isDerived
   val mIdxNow = decoder.io.instr(11, 7)
 
   val badOp = !decoder.io.legal || !isMathNow
@@ -289,6 +290,33 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
     Mux(isNaN, x, Mux(isInf, "h7fc00000".U(32.W), Mux(isZero, zeroOut, out)))
   }
 
+  val tanhTable = VecInit((0 to 1024).map { i =>
+    BigInt((Math.tanh(8.0 * i.toDouble / 1024.0) * 8388608.0).round).S(27.W)
+  })
+  def tanhFp32(x: UInt): UInt = {
+    val sign = x(31)
+    val exp = x(30, 23)
+    val frac = x(22, 0)
+    val isZero = exp === 0.U && frac === 0.U
+    val isInf = exp === 255.U && frac === 0.U
+    val isNaN = exp === 255.U && frac =/= 0.U
+    val ax = Cat(0.U(1.W), x(30, 0))
+    val y = ldexpFp32(ax, (-3).S(34.W), false.B)
+    val q = fracToQ23(y)
+    val idx = q(23, 13)
+    val r = q(12, 0)
+    val base = tanhTable(idx.pad(11))
+    val next = tanhTable((idx + 1.U).pad(11))
+    val delta = next - base
+    val p = base + ((delta * r.pad(14).asSInt) >> 13)
+    val mag = ldexpFp32(intToFp32(p.pad(32)), (-23).S(34.W), false.B)
+    val signed = Cat(sign, mag(30, 0))
+    val one = Mux(sign, "hbf800000".U(32.W), "h3f800000".U(32.W))
+    val zeroOut = Cat(sign, 0.U(31.W))
+    val finite = Mux(exp >= 130.U, one, signed)
+    Mux(isNaN, x, Mux(isInf, one, Mux(isZero, zeroOut, finite)))
+  }
+
   val mDataVec = mDataReg.asTypeOf(Vec(16, UInt(32.W)))
   val mDataBVec = mDataBReg.asTypeOf(Vec(16, UInt(32.W)))
   val x = mDataVec(elem)
@@ -313,7 +341,7 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
   val result = fNFromRecFN(8, 24, div.io.out)
 
   when(io.start && state === idle) {
-    state := Mux(errorNow, doneState, Mux(isMexp2Now, exp2State, Mux(isMlog2Now || isDerived, log2State, Mux(isTrig, trigState, issue))))
+    state := Mux(errorNow, doneState, Mux(isMexp2Now, exp2State, Mux(isMlog2Now || isDerived, log2State, Mux(isTrig, trigState, Mux(isMtanhNow, tanhState, issue)))))
     elem := 0.U
     phase := 0.U
     buf := VecInit(Seq.fill(16)(0.U(32.W)))
@@ -374,6 +402,15 @@ class ZttMath(val p: ZttParams = ZttParams()) extends Module {
 
   when(state === trigState) {
     buf(elem) := trigFp32(x, isMcosNow)
+    when(elem === 15.U) {
+      state := doneState
+    }.otherwise {
+      elem := elem + 1.U
+    }
+  }
+
+  when(state === tanhState) {
+    buf(elem) := tanhFp32(x)
     when(elem === 15.U) {
       state := doneState
     }.otherwise {
