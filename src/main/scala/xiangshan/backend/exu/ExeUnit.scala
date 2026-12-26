@@ -22,7 +22,7 @@ import chisel3.experimental.hierarchy.{Definition, instantiable}
 import chisel3.util._
 import freechips.rocketchip.diplomacy.{LazyModule, LazyModuleImp}
 import utility._
-import xiangshan.backend.fu.{CSRFileIO, FenceIO, FuncUnitInput}
+import xiangshan.backend.fu.{CSRFileIO, FenceIO, FuncUnitInput, ZttMemPort}
 import xiangshan.backend.Bundles.{ExuInput, ExuOutput, MemExuInput, MemExuOutput}
 import xiangshan.{AddrTransType, FPUCtrlSignals, HasXSParameter, Redirect, XSBundle, XSModule}
 import xiangshan.backend.datapath.WbConfig.{PregWB, _}
@@ -49,6 +49,7 @@ class ExeUnitIO(params: ExeUnitParams)(implicit p: Parameters) extends XSBundle 
   val mfrm = Option.when(params.needSrcMcsr)(Input(Mfrm()))
   val msaten = Option.when(params.needSrcMcsr)(Input(Msaten()))
   val instrAddrTransType = Option.when(params.hasJmpFu || params.hasBrhFu)(Input(new AddrTransType))
+  val zttMem = Option.when(params.fuConfigs.exists(_.zttExternalMemPort))(new ZttMemPort)
 }
 
 class ExeUnit(val exuParams: ExeUnitParams)(implicit p: Parameters) extends LazyModule {
@@ -433,6 +434,18 @@ class ExeUnitImp(
   io.out.bits.debug.isPerfCnt := funcUnits.map(_.io.csrio.map(_.isPerfCnt)).map(_.getOrElse(false.B)).reduce(_ || _)
   io.out.bits.debugInfo := Mux1H(fuOutValidOH, fuOutBitsVec.map(_.perfDebugInfo))
   io.out.bits.debug_seqNum := Mux1H(fuOutValidOH, fuOutBitsVec.map(_.debug_seqNum))
+
+  io.zttMem.foreach { port =>
+    val idx = exuParams.fuConfigs.indexWhere(_.zttExternalMemPort)
+    assert(idx >= 0)
+    val fu = funcUnits(idx)
+    port.reqValid := fu.io.zttMem.get.reqValid
+    port.reqWrite := fu.io.zttMem.get.reqWrite
+    port.reqAddr := fu.io.zttMem.get.reqAddr
+    port.reqWdata := fu.io.zttMem.get.reqWdata
+    fu.io.zttMem.get.reqReady := port.reqReady
+    fu.io.zttMem.get.rdata := port.rdata
+  }
 }
 
 class DispatcherIO[T <: Data](private val gen: T, n: Int) extends Bundle {

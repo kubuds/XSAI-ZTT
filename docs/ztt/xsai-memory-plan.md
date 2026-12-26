@@ -63,6 +63,15 @@ interface today, and adding one requires changes on both sides of the backend /
 
 ## Status
 
-This work has not been started beyond the verification scratch memory.  It is
-blocked on the missing memory-engine integration described above and is the
-remaining item for a native XSAI Ztt implementation.
+The first interface step is now in place: `FuConfig.zttExternalMemPort` adds a
+`ZttMemPort` to `FuncUnitIO`, `ZttFU` drives it from the `ZttMem` request
+signals, and `ExeUnitIO` exposes the same port through the execute-unit
+boundary.  `ZttExeUnitMemPortTest` drives a 16-beat `mls.1r` load through a
+testbench memory model and verifies the returned data.  Production `ZttCfg`
+still leaves this flag false, so `Backend` and `MemBlock` are unchanged and no
+system memory is connected yet.
+
+Remaining: enable and route the port through the BJU3 issue block and Backend,
+add a MemBlock-side engine that uses the TLB/L1D data path and returns
+responses with correct latency/fault/order semantics, replace the verification
+scratch memory, and rerun the performance evaluation on the real path.

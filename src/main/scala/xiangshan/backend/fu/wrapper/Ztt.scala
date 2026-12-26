@@ -23,7 +23,14 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
   issue.io.csrRen := false.B
   issue.io.csrWen := false.B
   issue.io.csrWdata := 0.U
-  if (cfg.zttLocalMem) {
+  if (cfg.zttExternalMemPort) {
+    issue.io.memReqReady := io.zttMem.get.reqReady
+    issue.io.memRdata := io.zttMem.get.rdata
+    io.zttMem.get.reqValid := issue.io.memReqValid
+    io.zttMem.get.reqWrite := issue.io.memReqWrite
+    io.zttMem.get.reqAddr := issue.io.memReqAddr
+    io.zttMem.get.reqWdata := issue.io.memReqWdata
+  } else if (cfg.zttLocalMem) {
     val localMem = Module(new ZttLocalMem)
     localMem.io.reqValid := issue.io.memReqValid
     localMem.io.reqWrite := issue.io.memReqWrite

@@ -94,6 +94,15 @@ class FuncUnitOutput(cfg: FuConfig)(implicit p: Parameters) extends XSBundle {
   val debug_seqNum = InstSeqNum()
 }
 
+class ZttMemPort extends Bundle {
+  val reqValid = Output(Bool())
+  val reqReady = Input(Bool())
+  val reqWrite = Output(Bool())
+  val reqAddr = Output(UInt(64.W))
+  val reqWdata = Output(UInt(32.W))
+  val rdata = Input(UInt(32.W))
+}
+
 class FuncUnitIO(cfg: FuConfig)(implicit p: Parameters) extends XSBundle {
   val flush = Flipped(ValidIO(new Redirect))
   val in = Flipped(DecoupledIO(new FuncUnitInput(cfg)))
@@ -108,6 +117,7 @@ class FuncUnitIO(cfg: FuConfig)(implicit p: Parameters) extends XSBundle {
   val vlIsZero = OptionWrapper(cfg.writeVlRf, Output(Bool()))
   val vlIsVlmax = OptionWrapper(cfg.writeVlRf, Output(Bool()))
   val instrAddrTransType = Option.when(cfg.isJmp || cfg.isBrh)(Input(new AddrTransType))
+  val zttMem = OptionWrapper(cfg.zttExternalMemPort, new ZttMemPort)
   val mxrm = OptionWrapper(cfg.needSrcMcsr, Input(UInt(2.W)))
   val mfrm = OptionWrapper(cfg.needSrcMcsr, Input(UInt(3.W)))
   val msaten = OptionWrapper(cfg.needSrcMcsr, Input(UInt(1.W)))

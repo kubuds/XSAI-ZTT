@@ -82,6 +82,7 @@ case class FuConfig (
   maskWakeUp    : Boolean = false,
   readOldVtype  : Boolean = false,
   zttLocalMem   : Boolean = false,
+  zttExternalMemPort: Boolean = false,
 ) {
   def needIntWen: Boolean = writeIntRf || writeFakeIntRf
   def needFpWen:  Boolean = writeFpRf
