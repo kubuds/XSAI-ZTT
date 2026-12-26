@@ -26,8 +26,10 @@
   `mmove*.x.m`), executes raw `ame.acquire`, `msettyp` and `mgettyp` through
   `ZttFU`, performs a scalar-to-M-to-scalar `mmove32` roundtrip, adds two
   M registers with `madd.ew` before reading the result back to GPR, and checks
-  an FP32 `mexp2.ew` result (`2^1 = 2`) through M and GPR.
-- The XSAI integration test suite is green at 13 tests.  `ZttIntegrationTest`
+  an FP32 `mexp2.ew` result (`2^1 = 2`) through M and GPR.  CSR coverage also
+  includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
+  (`ameown`) illegal-write checks.
+- The XSAI integration test suite is green at 14 tests.  `ZttIntegrationTest`
   also reports direct `ZttFU` issue latencies for management, 2D integer and
   `mexp2` operations.
 - `DecodedInst.imm` is widened to 32 bits so the raw Ztt instruction is not

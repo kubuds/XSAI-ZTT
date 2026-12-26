@@ -177,6 +177,23 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "ZttFU" should "support CSR immediate/bit-clear forms and reject read-only writes" in {
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      val (_, _) = issueRaw(dut, csrRaw(rd = 1, addr = 0xCC4, rs1 = 0x1f, f3 = 5))
+      val (flags, flagsWen) = issueRaw(dut, csrRaw(rd = 2, addr = 0xCC4, rs1 = 0, f3 = 2))
+      assert(flags == 0x1f && flagsWen, s"csrrwi/csrrs flags=$flags wen=$flagsWen")
+      issueRaw(dut, csrRaw(rd = 3, addr = 0xCC2, rs1 = 0, f3 = 1), rs1 = ZttType.fp32)
+      val (oldType, _) = issueRaw(dut, csrRaw(rd = 4, addr = 0xCC2, rs1 = 0, f3 = 3), rs1 = 0x100)
+      assert(oldType == ZttType.fp32, s"csrrc old type=${oldType.toString(16)}")
+      val (newType, _) = issueRaw(dut, csrRaw(rd = 5, addr = 0xCC2, rs1 = 0, f3 = 2))
+      assert(newType == (ZttType.fp32 & ~BigInt(0x100)), s"csrrc new type=${newType.toString(16)}")
+      issueRaw(dut, csrRaw(rd = 6, addr = 0xCC3, rs1 = 0, f3 = 1), rs1 = 1)
+      assert(dut.io.out.bits.ctrl.exceptionVec.get(ExceptionNO.illegalInstr).peek().litToBoolean,
+        "write to read-only ameown should be illegal")
+    }
+  }
+
   "ZttXSDecoder" should "map all 138 encodings to FuType.ztt and IMM_ZTT" in {
     val table = ZttXSDecoder.zttTable
     assert(table.length == 138, s"expected 138 entries, got ${table.length}")
