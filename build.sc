@@ -118,6 +118,30 @@ object rocketchip
   }
 }
 
+object ztt extends HasChisel {
+
+  override def millSourcePath = pwd
+
+  override def sources = T.sources(
+    pwd / "ztt" / "src" / "main" / "scala"
+  )
+
+  override def moduleDeps = super.moduleDeps ++ Seq(
+    rocketchip
+  )
+
+  object test extends SbtTests with TestModule.ScalaTest {
+    override def sources = T.sources(
+      pwd / "ztt" / "test" / "src" / "scala"
+    )
+
+    override def ivyDeps = super.ivyDeps() ++ Agg(
+      ivy"org.scalatest::scalatest:3.2.19",
+      ivy"edu.berkeley.cs::chiseltest:6.0.0"
+    )
+  }
+}
+
 object utility extends HasChisel {
 
   override def millSourcePath = pwd / "utility"

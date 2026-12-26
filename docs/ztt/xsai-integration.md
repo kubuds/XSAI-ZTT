@@ -57,6 +57,11 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 
 ## Current regression status
 
+The root XSAI mill build now also exposes a `ztt` module and a nested
+`ztt.test` target that compile the same sources/tests from the main repository
+build (`mill ztt.compile`, `mill ztt.test.testOnly ztt.ZttDecoderTest`).  This
+is build-level integration only; no XSAI core module instantiates Ztt yet.
+
 The standalone Ztt regression is green at 62 direct tests.  The XSAI baseline
 `DecodeUnitTest` was green before these standalone additions; no XSAI core RTL
 in this branch has yet been changed to instantiate Ztt.
