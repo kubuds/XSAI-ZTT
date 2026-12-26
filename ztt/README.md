@@ -320,6 +320,18 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - The new core test exercises acquire, msettyp, mgettyp, asettyp, agettyp and
   release without using the command port.
 
+## Single-issue interface
+
+- `ZttIssue` wraps `ZttCore` with one `issueValid`/`issueReady`/`issueDone`
+  instruction interface.  It decodes the instruction and routes it to the
+  existing raw ALU/management, memory or sequential math path.
+- The wrapper exposes a conventional completion pulse plus the GPR writeback
+  and still exposes the memory request bus and CSR port.
+- A core-level test issues management, `mexp2` and `mls.rm` through this single
+  interface, checking ownership, GPR results, M results and completion.
+- This is the instruction-side boundary intended for a future XSAI functional
+  unit; the XSAI decode/ROB/LSU integration itself is still open.
+
 ## Next increments
 
 The planned sequence is documented in

@@ -7,6 +7,9 @@
 - `ZttCore` exposes separate raw, memory and math instruction interfaces plus
   the architectural command/CSR ports.  The six management encodings can be
   issued on the raw path.
+- `ZttIssue` now wraps the core with one valid/ready/done instruction interface
+  and routes each instruction to the correct internal path.  This is the
+  intended instruction-side boundary for an XSAI functional-unit wrapper.
 - No Ztt unit is instantiated in the XSAI decode/issue/ROB/LSU pipeline.
 
 ## Structural constraint
@@ -40,8 +43,8 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 - Decode all 138 v0.6 encodings (including scalar/immediate forms) into a
   stable Ztt FU issue format.
 - Add a Ztt FU/ROB path with a stall/ready protocol for memory and multi-cycle
-  math instructions; the current separate `memStart`/`mathStart` ports need to
-  become one instruction-issue stream.
+  math instructions; `ZttIssue` now provides that one instruction stream, but a
+  real XSAI functional-unit wrapper and ROB completion path are still needed.
 - Bring ownership, `Md`/`Ad` and the seven CSRs into the XSAI CSR/privilege
   path, or define a coprocessor CSR window with the same semantics.
 - Read GPR operands and write `rd` through the normal issue/writeback path.
@@ -54,6 +57,6 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 
 ## Current regression status
 
-The standalone Ztt regression is green at 61 direct tests.  The XSAI baseline
+The standalone Ztt regression is green at 62 direct tests.  The XSAI baseline
 `DecodeUnitTest` was green before these standalone additions; no XSAI core RTL
 in this branch has yet been changed to instantiate Ztt.
