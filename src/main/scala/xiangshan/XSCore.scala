@@ -144,8 +144,7 @@ class XSCoreImp(outer: XSCoreBase) extends LazyModuleImp(outer)
   frontend.io.fencei <> backend.io.fenceio.fencei
 
   backend.io.zttMem.foreach { port =>
-    port.reqReady := false.B
-    port.rdata := 0.U
+    memBlock.io.zttMem <> port
   }
   backend.io.fromTop := memBlock.io.mem_to_ooo.topToBackendBypass
 

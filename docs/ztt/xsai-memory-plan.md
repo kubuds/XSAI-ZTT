@@ -63,20 +63,33 @@ interface today, and adding one requires changes on both sides of the backend /
 
 ## Status
 
-The memory request port is now threaded through the XSAI core boundary:
+The memory request port is threaded through the XSAI core and a first
+MemBlock-side engine is implemented:
 
 - `FuConfig.zttExternalMemPort` adds a `ZttMemPort` to `FuncUnitIO`.
 - `ZttFU` drives it from the `ZttMem` request signals.
 - `ExeUnitIO`, `ExuBlockIO` and `BackendIO` expose the same port.
 - `BackendInlinedImp` chains `intExuBlock.io.zttMem` to `BackendIO`.
-- Production `ZttCfg` enables the external port.  `XSCoreImp` currently ties
-  `reqReady` low and `rdata` to zero, so system memory is still not served.
+- `MemBlock` exposes a `zttMem` port and instantiates `ZttMemEngine`.
+- `ZttMemEngine` turns the 32-bit beat protocol into TileLink Get/PutPartial
+  requests on the uncached L2 `uncache_xbar`.
+- `XSCoreImp` connects `backend.io.zttMem` directly to `memBlock.io.zttMem`.
 
-`ZttExeUnitMemPortTest` drives a 16-beat `mls.1r` load through a testbench
-memory model and verifies the returned data.  `ZttBackendElabTest` confirms the
-port threads through the full backend elaboration.
+`ZttMemEngineTest` writes and reads 32-bit words through a `TLRAM` at byte
+offsets 0 and 4, checking the TL byte-lane handling.  `ZttExeUnitMemPortTest`
+drives a 16-beat `mls.1r` load against a testbench model, and
+`ZttBackendElabTest` confirms the port threads through the backend.
 
-Remaining: add a MemBlock-side engine that uses the TLB/L1D data path and
-returns responses with correct latency/fault/order semantics, replace the
-`XSCoreImp` tie-off and verification scratch memory, and rerun the performance
-evaluation on the real path.
+Limitations of this first endpoint:
+
+- The engine uses the uncached L2 path with the provided address directly.
+  Virtual-to-physical translation, PMP/access faults, replay and ordering are
+  not yet integrated; it is not a replacement for the scalar L1D/LSU path.
+- The full `XSCore`/SoC graph is not elaborated in a unit test; engine and
+  backend integration are compile/elaboration tested separately.
+- The verification `ZttLocalMem` remains for the existing local-memory tests.
+
+Remaining: move the engine onto the TLB/L1D data path (or add translation and
+fault handling in front), integrate load/store ordering, replay and exception
+semantics, replace the verification scratch memory, and rerun performance on
+the real path.

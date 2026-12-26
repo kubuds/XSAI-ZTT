@@ -270,6 +270,7 @@ class MemBlockInlined()(implicit p: Parameters) extends LazyModule
 
   val dcache = LazyModule(new DCacheWrapper())
   val uncache = LazyModule(new Uncache())
+  val zttMemEngine = LazyModule(new ZttMemEngine())
   val uncache_port = TLTempNode()
   val uncache_xbar = TLXbar()
   val ptw = LazyModule(new L2TLBWrapper())
@@ -291,6 +292,7 @@ class MemBlockInlined()(implicit p: Parameters) extends LazyModule
     ptw_to_l2_buffer.node := ptw.node
   }
   uncache_xbar := TLBuffer() := uncache.clientNode
+  uncache_xbar := TLBuffer() := zttMemEngine.node
   if (dcache.uncacheNode.isDefined) {
     dcache.uncacheNode.get := TLBuffer.chainNode(2) := uncache_xbar
   }
@@ -317,6 +319,7 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
     val ooo_to_mem = new ooo_to_mem
     val mem_to_ooo = new mem_to_ooo
     val fetch_to_mem = new fetch_to_mem
+    val zttMem = Flipped(new ZttMemPort)
 
     val ifetchPrefetch = Vec(LduCnt, ValidIO(new SoftIfetchPrefetchBundle))
 
@@ -418,6 +421,13 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
 
   private val dcache = outer.dcache.module
   val uncache = outer.uncache.module
+  private val zttMemEngine = outer.zttMemEngine.module
+  zttMemEngine.io.reqValid := io.zttMem.reqValid
+  zttMemEngine.io.reqWrite := io.zttMem.reqWrite
+  zttMemEngine.io.reqAddr := io.zttMem.reqAddr
+  zttMemEngine.io.reqWdata := io.zttMem.reqWdata
+  io.zttMem.reqReady := zttMemEngine.io.reqReady
+  io.zttMem.rdata := zttMemEngine.io.rdata
 
   //val delayedDcacheRefill = RegNext(dcache.io.lsu.lsq)
 
