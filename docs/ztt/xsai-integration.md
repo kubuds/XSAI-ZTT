@@ -19,6 +19,9 @@
   destination for every encoding and sets `noSpec`.  `XSCoreParameters.HasZtt`
   selects this table in place of the legacy matrix table, and `ZttConfig`
   enables it.  `ZttCfg` is added to the BJU3 execute unit when `HasZtt` is set.
+- `ZttIntegrationTest` now elaborates both `ZttFU` and `DecodeUnit` under
+  `ZttConfig`, confirming the wrapper and the Ztt decode table build in the
+  XSAI parameter context.
 - Memory and CSR are still not wired into `ZttFU`; instructions using them will
   not complete correctly in this configuration.  The configuration is a
   bring-up scaffold, not a usable full Ztt core yet.
