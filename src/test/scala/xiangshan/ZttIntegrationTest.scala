@@ -65,7 +65,7 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
   private def csrRaw(rd: Int, addr: Int, rs1: Int, f3: Int): BigInt =
     (BigInt(addr) << 20) | (BigInt(rs1) << 15) | (BigInt(f3) << 12) | (BigInt(rd) << 7) | 0x73
 
-  private def issueRaw(dut: ZttFU, raw: BigInt, rs1: BigInt = 0, rs2: BigInt = 0): (BigInt, Boolean) = {
+  private def issueRawTimed(dut: ZttFU, raw: BigInt, rs1: BigInt = 0, rs2: BigInt = 0): (BigInt, Boolean, Int) = {
     dut.io.in.valid.poke(true.B)
     dut.io.out.ready.poke(true.B)
     dut.io.flush.valid.poke(false.B)
@@ -79,14 +79,21 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     dut.clock.step()
     dut.io.in.valid.poke(false.B)
     var guard = 0
+    var cycles = 1
     while (dut.io.out.valid.peek().litValue == 0 && guard < 200) {
       dut.clock.step()
       guard += 1
+      cycles += 1
     }
     assert(dut.io.out.valid.peek().litToBoolean, "ZttFU did not produce a result")
     val data = dut.io.out.bits.res.data.peek().litValue
     val wen = dut.io.out.bits.ctrl.rfWen.get.peek().litToBoolean
     dut.clock.step()
+    (data, wen, cycles)
+  }
+
+  private def issueRaw(dut: ZttFU, raw: BigInt, rs1: BigInt = 0, rs2: BigInt = 0): (BigInt, Boolean) = {
+    val (data, wen, _) = issueRawTimed(dut, raw, rs1, rs2)
     (data, wen)
   }
 
@@ -135,6 +142,25 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       val (sum, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
       assert(readWen, "madd result read should write GPR")
       assert(sum == 0x30L, s"madd result=${sum.toString(16)}")
+    }
+  }
+
+  "ZttFU" should "report FU-level issue latency" in {
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      val (_, _, acquire) = issueRawTimed(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      val (_, _, set) = issueRawTimed(dut, ZttDecode.byName("msettyp").value, rs1 = ZttType.int32)
+      val (_, _, get) = issueRawTimed(dut, ZttDecode.byName("mgettyp").value | (BigInt(2) << 7))
+      val (_, _, moveIn) = issueRawTimed(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = 0x10L)
+      val (_, _, moveOut) = issueRawTimed(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7))
+      issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(1) << 7), rs1 = ZttType.int32)
+      issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(2) << 7), rs1 = ZttType.int32)
+      val (_, _, add) = issueRawTimed(dut, ZttDecode.byName("madd.ew").value | (BigInt(2) << 7) | (BigInt(1) << 20))
+      issueRaw(dut, ZttDecode.byName("msettyp").value, rs1 = ZttType.fp32)
+      issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(2) << 7), rs1 = ZttType.fp32)
+      issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = 0x3f800000L)
+      val (_, _, exp2) = issueRawTimed(dut, ZttDecode.byName("mexp2.ew").value | (BigInt(2) << 7))
+      println(s"[ztt-fu-bench] acquire=$acquire msettyp=$set mgettyp=$get " +
+        s"mmove_in=$moveIn mmove_out=$moveOut madd=$add mexp2=$exp2")
     }
   }
 

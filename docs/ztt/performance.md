@@ -17,6 +17,26 @@ the main open item, so the cycle numbers below are still IP-level estimates.
 - The XSAI baseline uses the existing integer pipeline. No cache, translation
   or multi-cycle memory effects are included in this table.
 
+## XSAI ZttFU issue latency
+
+Measured from a direct `ZttConfig` `ZttFU` issue to the first completion pulse,
+without an issue queue, forwarding network or cache.  These are FU-boundary
+numbers, not full-core latencies:
+
+| Operation | Cycles |
+|---|---:|
+| `ame.acquire` | 3 |
+| `msettyp` | 3 |
+| `mgettyp` | 3 |
+| `mmove32.m.x` | 3 |
+| `mmove32.x.m` | 3 |
+| `madd.ew` | 3 |
+| `mexp2.ew` | 19 |
+
+The 19-cycle `mexp2` is the arithmetic/table sequence in `ZttMath`; the
+management and 2D integer operations complete in the wrapper's issue/complete
+overhead.  A real issue-queue/ROB path and cache/TLB effects remain unmeasured.
+
 ## 4x4 int32 GEMM cycle model
 
 Ztt (2 loads + 1 multiply + Acc-to-M + 1 store):
