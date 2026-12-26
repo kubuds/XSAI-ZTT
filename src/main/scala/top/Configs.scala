@@ -305,6 +305,11 @@ class ZttConfig(n: Int) extends Config(
       perfLevel = XSPerfLevel.VERBOSE,
       perfDBHartID = 0
     )
+    case DebugOptionsKey => DebugOptions(
+      EnablePerfDebug = false,
+      EnableDifftest = false,
+      EnableDebug = false
+    )
   })
 )
 

@@ -6,6 +6,7 @@ import circt.stage.ChiselStage
 import org.chipsalliance.cde.config.Parameters
 import org.scalatest.flatspec.AnyFlatSpec
 import top.ZttConfig
+import utility.{LogUtilsOptionsKey, PerfCounterOptionsKey}
 import xiangshan.backend.datapath.RdConfig._
 import xiangshan.backend.datapath.WbConfig._
 import xiangshan.backend.exu.{ExeUnit, ExeUnitParams}
@@ -18,6 +19,12 @@ class ZttExeUnitTest extends AnyFlatSpec {
     case XSCoreParamsKey => zttConfig(XSTileKey).head
   })
   implicit val schdType: SchedulerType = IntScheduler()
+
+  "ZttConfig" should "provide the execute-unit configuration keys" in {
+    assert(!p(LogUtilsOptionsKey).enableDebug)
+    assert(!p(PerfCounterOptionsKey).enablePerfPrint)
+    assert(!p(DebugOptionsKey).EnablePerfDebug)
+  }
 
   "BJU3 execute unit" should "elaborate with ZttCfg" in {
     val params = ExeUnitParams(
