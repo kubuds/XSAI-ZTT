@@ -1,0 +1,59 @@
+# Ztt v0.6 to XSAI integration notes
+
+## Current state
+
+- Ztt v0.6 is implemented as a standalone Chisel subproject (`ztt/`), wrapped by
+  `ZttCore`.
+- `ZttCore` exposes separate raw, memory and math instruction interfaces plus
+  the architectural command/CSR ports.  The six management encodings can be
+  issued on the raw path.
+- No Ztt unit is instantiated in the XSAI decode/issue/ROB/LSU pipeline.
+
+## Structural constraint
+
+The current XSAI checkout contains the legacy XSAI AME proposal/matrix path:
+
+- `MatrixDecoder` decodes legacy AME instructions for CUSTOM-1 (opcode 0x2b).
+- Legacy state uses `mcfg` and the `AmuCtrlIO`/AMU control flow.
+- Legacy FUs are `FuType.mma`, `FuType.marith`, `FuType.mls` and
+  `FuType.mrelease`.
+
+Ztt v0.6 also uses CUSTOM-1.  It cannot coexist with the legacy matrix decoder
+on the same opcode unless a configuration switch replaces the legacy table or
+the legacy extension is disabled.  Simply adding Ztt entries to the existing
+`MatrixDecoder` would create overlapping bit patterns.
+
+## Integration options
+
+1. **Replace legacy matrix decode under a configuration switch** (spec-compliant
+   Ztt opcode).  Add a Ztt decode table, a Ztt FU type/FU, ownership/type state
+   and an LSU adapter; disable the legacy `MatrixDecoder` in that
+   configuration.
+2. **Expose Ztt as an external accelerator** through an AMU-like control
+   stream.  This would not make Ztt instructions first-class pipeline
+   instructions and would need a custom operand/state protocol.
+3. **Prototype-only distinct opcode**.  Useful for bring-up but not a
+   specification-conforming v0.6 implementation.
+
+## Required native-integration work
+
+- Decode all 138 v0.6 encodings (including scalar/immediate forms) into a
+  stable Ztt FU issue format.
+- Add a Ztt FU/ROB path with a stall/ready protocol for memory and multi-cycle
+  math instructions; the current separate `memStart`/`mathStart` ports need to
+  become one instruction-issue stream.
+- Bring ownership, `Md`/`Ad` and the seven CSRs into the XSAI CSR/privilege
+  path, or define a coprocessor CSR window with the same semantics.
+- Read GPR operands and write `rd` through the normal issue/writeback path.
+- Attach the memory operations to the XSAI LSU so translation, protection,
+  access faults and ordering are handled by the core.
+- Run the legacy matrix FVs only with legacy enabled; run Ztt tests in a
+  separate configuration.
+- Replace the interim IP-level performance numbers with a real XSAI benchmark
+  once the issue and LSU paths are connected.
+
+## Current regression status
+
+The standalone Ztt regression is green at 61 direct tests.  The XSAI baseline
+`DecodeUnitTest` was green before these standalone additions; no XSAI core RTL
+in this branch has yet been changed to instantiate Ztt.

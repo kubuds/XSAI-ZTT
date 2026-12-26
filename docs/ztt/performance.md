@@ -1,7 +1,9 @@
 # Ztt prototype: interim performance characterization
 
 Status: interim, measured on the standalone Ztt RTL prototype, not on a
-complete XSAI pipeline. This report is updated again after native integration.
+complete XSAI pipeline.  All 138 v0.6 instruction encodings now have an
+execution path in the prototype; native XSAI issue/ROB/LSU integration remains
+the main open item, so the cycle numbers below are still IP-level estimates.
 
 ## Method
 
@@ -51,9 +53,16 @@ claim about XSAI's eventual LSU latency.
 - Memory has no translation, protection, access-fault, multi-cycle response or
   ordering support.
 - The implemented datatype baseline includes int32, packed int8/int16 for
-  mpack/munpack, and FP32 for mfrint/mldexp/mrdexp plus their accumulate
-  forms. General FP32 arithmetic/matrix/math, int64 and the remaining
-  Elementwise Math instructions are still open.
+  mpack/munpack, and FP32 for mfrint, the ldexp/redexp family, reciprocal/
+  square-root, log2, exp2, sin/cos and tanh.  FP32 general arithmetic/matrix,
+  int64 and general FP32 datatypes for every compute instruction are still
+  open.
+- The FP32 transcendental paths use 1024-segment lookups with linear
+  interpolation; their accuracy is implementation-defined and tested with
+  explicit ULP/absolute tolerances.
 - Performance numbers are an instruction/beat model, not measured on the full
   XSAI core. A final evaluation needs a real XSAI harness and representative
   workloads.
+- The full Verilator regression currently takes about an hour because of the
+  HardFloat units and lookup tables; test splitting or area optimization is
+  needed before routine use.
