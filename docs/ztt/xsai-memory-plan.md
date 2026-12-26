@@ -76,7 +76,8 @@ MemBlock-side engine is implemented:
 - `XSCoreImp` connects `backend.io.zttMem` directly to `memBlock.io.zttMem`.
 
 `ZttMemEngineTest` writes and reads 32-bit words through a `TLRAM` at byte
-offsets 0 and 4, checking the TL byte-lane handling.  `ZttExeUnitMemPortTest`
+offsets 0 and 4, checking the TL byte-lane handling, and checks two Ztt engines
+sharing a `TLXbar` with overlapping client source ranges.  `ZttExeUnitMemPortTest`
 drives a 16-beat `mls.1r` load against a testbench model, and
 `ZttBackendElabTest` confirms the port threads through the backend.
 

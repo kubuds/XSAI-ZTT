@@ -3,11 +3,12 @@ package xiangshan
 import chisel3._
 import chiseltest._
 import freechips.rocketchip.diplomacy.{AddressSet, BindingScope, LazyModule, LazyModuleImp}
-import freechips.rocketchip.tilelink.TLRAM
+import freechips.rocketchip.tilelink.{TLBuffer, TLRAM, TLXbar}
 import org.chipsalliance.cde.config.Parameters
 import org.scalatest.flatspec.AnyFlatSpec
 import top.ZttConfig
 import xiangshan.mem.ZttMemEngine
+import xiangshan.backend.fu.ZttMemPort
 
 class ZttMemEngineScope()(implicit p: Parameters) extends LazyModule with BindingScope {
   val engine = LazyModule(new ZttMemEngine())
@@ -39,6 +40,45 @@ class ZttMemEngineScopeModule(outer: ZttMemEngineScope) extends LazyModuleImp(ou
   eng.io.reqWdata := io.reqWdata
   io.reqReady := eng.io.reqReady
   io.rdata := eng.io.rdata
+}
+
+class ZttMemEngineXbarScope()(implicit p: Parameters) extends LazyModule with BindingScope {
+  val xbar = TLXbar()
+  val engine0 = LazyModule(new ZttMemEngine())
+  val engine1 = LazyModule(new ZttMemEngine())
+  val ram = LazyModule(new TLRAM(
+    AddressSet(0x80000000L, 0xfff),
+    cacheable = false,
+    executable = false,
+    beatBytes = 8
+  ))
+  xbar := TLBuffer() := engine0.node
+  xbar := TLBuffer() := engine1.node
+  ram.node := xbar
+
+  lazy val module = new ZttMemEngineXbarScopeModule(this)
+}
+
+class ZttMemEngineXbarScopeModule(outer: ZttMemEngineXbarScope) extends LazyModuleImp(outer) {
+  val io = IO(new Bundle {
+    val port0 = Flipped(new ZttMemPort)
+    val port1 = Flipped(new ZttMemPort)
+  })
+  val eng0 = outer.engine0.module
+  val eng1 = outer.engine1.module
+  val _ = outer.ram.module
+  eng0.io.reqValid := io.port0.reqValid
+  eng0.io.reqWrite := io.port0.reqWrite
+  eng0.io.reqAddr := io.port0.reqAddr
+  eng0.io.reqWdata := io.port0.reqWdata
+  io.port0.reqReady := eng0.io.reqReady
+  io.port0.rdata := eng0.io.rdata
+  eng1.io.reqValid := io.port1.reqValid
+  eng1.io.reqWrite := io.port1.reqWrite
+  eng1.io.reqAddr := io.port1.reqAddr
+  eng1.io.reqWdata := io.port1.reqWdata
+  io.port1.reqReady := eng1.io.reqReady
+  io.port1.rdata := eng1.io.rdata
 }
 
 class ZttMemEngineTest extends AnyFlatSpec with ChiselScalatestTester {
@@ -84,6 +124,36 @@ class ZttMemEngineTest extends AnyFlatSpec with ChiselScalatestTester {
       write(0x80000004L, BigInt("55667788", 16))
       assert(read(0x80000000L) == BigInt("11223344", 16))
       assert(read(0x80000004L) == BigInt("55667788", 16))
+    }
+  }
+
+  "ZttMemEngine" should "share a TLXbar with another client" in {
+    val scope = LazyModule(new ZttMemEngineXbarScope()(p))
+    test(scope.module) { dut =>
+      dut.io.port0.reqValid.poke(false.B)
+      dut.io.port0.reqWrite.poke(false.B)
+      dut.io.port0.reqAddr.poke(0.U)
+      dut.io.port0.reqWdata.poke(0.U)
+      dut.io.port1.reqValid.poke(false.B)
+      dut.io.port1.reqWrite.poke(false.B)
+      dut.io.port1.reqAddr.poke(0.U)
+      dut.io.port1.reqWdata.poke(0.U)
+
+      dut.io.port0.reqValid.poke(true.B)
+      dut.io.port0.reqWrite.poke(true.B)
+      dut.io.port0.reqAddr.poke(0x80000000L.U)
+      dut.io.port0.reqWdata.poke(BigInt("deadbeef", 16).U)
+      while (!dut.io.port0.reqReady.peek().litToBoolean) { dut.clock.step() }
+      dut.clock.step()
+      dut.io.port0.reqValid.poke(false.B)
+
+      dut.io.port1.reqValid.poke(true.B)
+      dut.io.port1.reqWrite.poke(false.B)
+      dut.io.port1.reqAddr.poke(0x80000000L.U)
+      while (!dut.io.port1.reqReady.peek().litToBoolean) { dut.clock.step() }
+      assert(dut.io.port1.rdata.peek().litValue == BigInt("deadbeef", 16))
+      dut.clock.step()
+      dut.io.port1.reqValid.poke(false.B)
     }
   }
 }
