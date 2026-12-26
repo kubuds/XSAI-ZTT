@@ -30,7 +30,7 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 36 tests, including an
+- The XSAI integration test suite is green at 37 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
   decode test, a full `Backend` elaboration with `ZttCfg` in BJU3, a BJU3
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
@@ -40,8 +40,8 @@
   tests through ZttFU, an `amestatus.UN` mismatch test through ZttFU, an
   ownership release/reacquire lifecycle test, an unsigned 32-bit wraparound
   arithmetic test, a capability/amexsat CSR test, an Acc type set/read test,
-  and `mss.rm`/`mls.rm`, `mss.1r`/`mls.1r`, `mss.rm`/`mls.cm` and
-  `mss.cm`/`mls.rm` local-memory transfers.
+  a dual-write `mcolzip.ew` test, and `mss.rm`/`mls.rm`, `mss.1r`/`mls.1r`,
+  `mss.rm`/`mls.cm` and `mss.cm`/`mls.rm` local-memory transfers.
 - Tests that need a stable `BackendParams` must store one `XSCoreParameters`
   value and return it from the `XSCoreParamsKey` partial.  Building a fresh
   `.copy(...)` on every `p(XSCoreParamsKey)` lookup gives each query its own
