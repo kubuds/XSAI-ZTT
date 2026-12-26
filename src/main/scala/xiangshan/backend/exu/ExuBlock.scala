@@ -4,7 +4,7 @@ import org.chipsalliance.cde.config.Parameters
 import chisel3._
 import chisel3.util._
 import freechips.rocketchip.diplomacy.{LazyModule, LazyModuleImp}
-import xiangshan.backend.fu.{CSRFileIO, FenceIO}
+import xiangshan.backend.fu.{CSRFileIO, FenceIO, ZttMemPort}
 import xiangshan.backend.Bundles._
 import xiangshan.backend.issue.SchdBlockParams
 import xiangshan.{HasXSParameter, Redirect, XSBundle}
@@ -67,6 +67,15 @@ class ExuBlockImp(
   for (i <- 0 until (brhFireSeq.size + 1)) {
     XSPerfAccumulate(s"brh_fire_${i}_cnt", PopCount(brhFireSeq) === i.U)
   }
+  io.zttMem.foreach { port =>
+    val exu = exus.find(_.io.zttMem.nonEmpty).get
+    port.reqValid := exu.io.zttMem.get.reqValid
+    port.reqWrite := exu.io.zttMem.get.reqWrite
+    port.reqAddr := exu.io.zttMem.get.reqAddr
+    port.reqWdata := exu.io.zttMem.get.reqWdata
+    exu.io.zttMem.get.reqReady := port.reqReady
+    exu.io.zttMem.get.rdata := port.rdata
+  }
   val criticalErrors = exus.filter(_.wrapper.exuParams.needCriticalErrors).flatMap(exu => exu.getCriticalErrors)
   generateCriticalErrors()
 }
@@ -91,4 +100,7 @@ class ExuBlockIO(implicit p: Parameters, params: SchdBlockParams) extends XSBund
   val mxrm = Option.when(params.needSrcMcsr)(Input(UInt(2.W)))
   val mfrm = Option.when(params.needSrcMcsr)(Input(UInt(3.W)))
   val msaten = Option.when(params.needSrcMcsr)(Input(UInt(1.W)))
+  val zttMem = Option.when(
+    params.issueBlockParams.exists(_.exuBlockParams.exists(_.fuConfigs.exists(_.zttExternalMemPort)))
+  )(new ZttMemPort)
 }

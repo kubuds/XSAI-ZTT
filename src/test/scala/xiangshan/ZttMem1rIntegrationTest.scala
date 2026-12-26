@@ -41,7 +41,7 @@ class ZttMem1rIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
   }
 
   "ZttFU" should "round-trip one physical M register with mss.1r/mls.1r" in {
-    val localCfg = FuConfig.ZttCfg.copy(name = "zttLocalMem1r", zttLocalMem = true)
+    val localCfg = FuConfig.ZttCfg.copy(name = "zttLocalMem1r", zttLocalMem = true, zttExternalMemPort = false)
     test(new ZttFU(localCfg)) { dut =>
       issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
       for ((pos, value) <- Seq(0 -> BigInt("11223344", 16), 1 -> BigInt("55667788", 16), 15 -> BigInt("99aabbcc", 16))) {

@@ -41,7 +41,7 @@ class ZttMemStoreCmIntegrationTest extends AnyFlatSpec with ChiselScalatestTeste
   }
 
   "ZttFU" should "store a row-major square in column-major form" in {
-    val localCfg = FuConfig.ZttCfg.copy(name = "zttLocalMemStoreCm", zttLocalMem = true)
+    val localCfg = FuConfig.ZttCfg.copy(name = "zttLocalMemStoreCm", zttLocalMem = true, zttExternalMemPort = false)
     test(new ZttFU(localCfg)) { dut =>
       issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
       issueRaw(dut, ZttDecode.byName("msettyp").value, rs1 = ZttType.int32)

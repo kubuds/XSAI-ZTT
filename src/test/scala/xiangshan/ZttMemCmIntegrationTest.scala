@@ -41,7 +41,7 @@ class ZttMemCmIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
   }
 
   "ZttFU" should "load a column-major square transposed" in {
-    val localCfg = FuConfig.ZttCfg.copy(name = "zttLocalMemCm", zttLocalMem = true)
+    val localCfg = FuConfig.ZttCfg.copy(name = "zttLocalMemCm", zttLocalMem = true, zttExternalMemPort = false)
     test(new ZttFU(localCfg)) { dut =>
       issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
       issueRaw(dut, ZttDecode.byName("msettyp").value, rs1 = ZttType.int32)

@@ -36,7 +36,8 @@
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
   acquire tests, a back-to-back ExeUnit state/roundtrip sequence, an
   `ExeUnit` external-memory-port 1r beat test, a `ZttCfg` uncertain-latency
-  config test, an `XSCore` DTS-binding
+  config test, a full-Backend elaboration with the memory port threaded through
+  ExuBlock/Backend, an `XSCore` DTS-binding
   construction test, a 4x4 2D matrix multiply, row-sum/column-max reductions
   and row-prefix sums through ZttFU, int8-packed to int32 `munpack.ew.x` and
   int32 to packed int8 `mpack.ew.x` tests through ZttFU, an `amestatus.UN`

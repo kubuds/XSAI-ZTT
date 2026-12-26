@@ -520,6 +520,7 @@ object FuConfig {
     writeIntRf = true,
     latency = UncertainLatency(),
     exceptionOut = Seq(illegalInstr),
+    zttExternalMemPort = true,
 
   )
 

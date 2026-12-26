@@ -44,7 +44,7 @@ import xiangshan.backend.dispatch.CoreDispatchTopDownIO
 import xiangshan.backend.exu.ExuBlock
 import xiangshan.backend.fu.matrix.Bundles.AmuCtrlIO
 import xiangshan.backend.fu.vector.Bundles.{VConfig, VType}
-import xiangshan.backend.fu.{FenceIO, FenceToSbuffer, FuConfig, FuType, PerfCounterIO}
+import xiangshan.backend.fu.{FenceIO, FenceToSbuffer, FuConfig, FuType, PerfCounterIO, ZttMemPort}
 import xiangshan.backend.fu.NewCSR.PFEvent
 import xiangshan.backend.issue.EntryBundles._
 import xiangshan.backend.issue.{Scheduler, SchedulerArithImp, SchedulerImpBase, SchedulerMemImp}
@@ -799,6 +799,15 @@ class BackendInlinedImp(override val wrapper: BackendInlined)(implicit p: Parame
     }
   }
 
+  io.zttMem.foreach { port =>
+    val blockPort = intExuBlock.io.zttMem.get
+    port.reqValid := blockPort.reqValid
+    port.reqWrite := blockPort.reqWrite
+    port.reqAddr := blockPort.reqAddr
+    port.reqWdata := blockPort.reqWdata
+    blockPort.reqReady := port.reqReady
+    blockPort.rdata := port.rdata
+  }
   intExuBlock.io.frm.foreach(_ := csrio.fpu.frm)
   fpExuBlock.io.frm.foreach(_ := csrio.fpu.frm)
   fpExuBlock.io.vxrm.foreach(_ := csrio.vpu.vxrm)
@@ -1301,4 +1310,7 @@ class BackendIO(implicit p: Parameters, params: BackendParams) extends XSBundle 
   val topDownInfo = new TopDownInfo
   val dft = Option.when(hasDFT)(Input(new SramBroadcastBundle))
   val dft_reset = Option.when(hasMbist)(Input(new DFTResetSignals()))
+  val zttMem = Option.when(
+    params.allExuParams.exists(_.fuConfigs.exists(_.zttExternalMemPort))
+  )(new ZttMemPort)
 }

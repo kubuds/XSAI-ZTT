@@ -63,15 +63,20 @@ interface today, and adding one requires changes on both sides of the backend /
 
 ## Status
 
-The first interface step is now in place: `FuConfig.zttExternalMemPort` adds a
-`ZttMemPort` to `FuncUnitIO`, `ZttFU` drives it from the `ZttMem` request
-signals, and `ExeUnitIO` exposes the same port through the execute-unit
-boundary.  `ZttExeUnitMemPortTest` drives a 16-beat `mls.1r` load through a
-testbench memory model and verifies the returned data.  Production `ZttCfg`
-still leaves this flag false, so `Backend` and `MemBlock` are unchanged and no
-system memory is connected yet.
+The memory request port is now threaded through the XSAI core boundary:
 
-Remaining: enable and route the port through the BJU3 issue block and Backend,
-add a MemBlock-side engine that uses the TLB/L1D data path and returns
-responses with correct latency/fault/order semantics, replace the verification
-scratch memory, and rerun the performance evaluation on the real path.
+- `FuConfig.zttExternalMemPort` adds a `ZttMemPort` to `FuncUnitIO`.
+- `ZttFU` drives it from the `ZttMem` request signals.
+- `ExeUnitIO`, `ExuBlockIO` and `BackendIO` expose the same port.
+- `BackendInlinedImp` chains `intExuBlock.io.zttMem` to `BackendIO`.
+- Production `ZttCfg` enables the external port.  `XSCoreImp` currently ties
+  `reqReady` low and `rdata` to zero, so system memory is still not served.
+
+`ZttExeUnitMemPortTest` drives a 16-beat `mls.1r` load through a testbench
+memory model and verifies the returned data.  `ZttBackendElabTest` confirms the
+port threads through the full backend elaboration.
+
+Remaining: add a MemBlock-side engine that uses the TLB/L1D data path and
+returns responses with correct latency/fault/order semantics, replace the
+`XSCoreImp` tie-off and verification scratch memory, and rerun the performance
+evaluation on the real path.

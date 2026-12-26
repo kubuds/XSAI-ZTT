@@ -195,7 +195,7 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
   }
 
   "ZttFU" should "store and load a square through its verification memory" in {
-    val localCfg = FuConfig.ZttCfg.copy(name = "zttLocalMem", zttLocalMem = true)
+    val localCfg = FuConfig.ZttCfg.copy(name = "zttLocalMem", zttLocalMem = true, zttExternalMemPort = false)
     test(new ZttFU(localCfg)) { dut =>
       issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
       issueRaw(dut, ZttDecode.byName("msettyp").value, rs1 = ZttType.int32)
