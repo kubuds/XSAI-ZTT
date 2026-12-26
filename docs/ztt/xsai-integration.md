@@ -30,17 +30,18 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 37 tests, including an
+- The XSAI integration test suite is green at 38 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
   decode test, a full `Backend` elaboration with `ZttCfg` in BJU3, a BJU3
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
-  acquire tests, an `XSCore` DTS-binding construction test, a 4x4 2D matrix
-  multiply, row-sum/column-max reductions and row-prefix sums through ZttFU,
-  int8-packed to int32 `munpack.ew.x` and int32 to packed int8 `mpack.ew.x`
-  tests through ZttFU, an `amestatus.UN` mismatch test through ZttFU, an
-  ownership release/reacquire lifecycle test, an unsigned 32-bit wraparound
-  arithmetic test, a capability/amexsat CSR test, an Acc type set/read test,
-  a dual-write `mcolzip.ew` test, and `mss.rm`/`mls.rm`, `mss.1r`/`mls.1r`,
+  acquire tests, a back-to-back ExeUnit state/roundtrip sequence, an `XSCore`
+  DTS-binding construction test, a 4x4 2D matrix multiply, row-sum/column-max
+  reductions and row-prefix sums through ZttFU, int8-packed to int32
+  `munpack.ew.x` and int32 to packed int8 `mpack.ew.x` tests through ZttFU,
+  an `amestatus.UN` mismatch test through ZttFU, an ownership
+  release/reacquire lifecycle test, an unsigned 32-bit wraparound arithmetic
+  test, a capability/amexsat CSR test, an Acc type set/read test, a
+  dual-write `mcolzip.ew` test, and `mss.rm`/`mls.rm`, `mss.1r`/`mls.1r`,
   `mss.rm`/`mls.cm` and `mss.cm`/`mls.rm` local-memory transfers.
 - Tests that need a stable `BackendParams` must store one `XSCoreParameters`
   value and return it from the `XSCoreParamsKey` partial.  Building a fresh
