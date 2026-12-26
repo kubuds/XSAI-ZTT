@@ -122,6 +122,22 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "ZttFU" should "add two M registers with madd.ew" in {
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      for (m <- 0 to 2) {
+        issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(m) << 7), rs1 = ZttType.int32)
+      }
+      issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = 0x10L)
+      issueRaw(dut, ZttDecode.byName("mmove32.m.x").value | (BigInt(1) << 7), rs1 = 0, rs2 = 0x20L)
+      val (_, addWen) = issueRaw(dut, ZttDecode.byName("madd.ew").value | (BigInt(2) << 7) | (BigInt(1) << 20))
+      assert(!addWen, "madd.ew should not write GPR")
+      val (sum, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      assert(readWen, "madd result read should write GPR")
+      assert(sum == 0x30L, s"madd result=${sum.toString(16)}")
+    }
+  }
+
   "ZttXSDecoder" should "map all 138 encodings to FuType.ztt and IMM_ZTT" in {
     val table = ZttXSDecoder.zttTable
     assert(table.length == 138, s"expected 138 entries, got ${table.length}")
