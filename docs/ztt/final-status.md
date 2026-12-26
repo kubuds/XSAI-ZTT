@@ -1,0 +1,63 @@
+# Ztt v0.6 XSAI implementation: final status
+
+This is a prototype implementation, not a production-complete Ztt core.  The
+architecture-level work is done through the XSAI decode/FU/ExeUnit/Backend and
+a first TileLink memory endpoint; the remaining work is the virtual-memory and
+ROB integration described below.
+
+## Implemented and verified
+
+- 138/138 v0.6 encodings are present in `ZttDecode` and mapped through the XSAI
+  `DecodeUnit` to `FuType.ztt`/`IMM_ZTT`.
+- `ZttFU` wraps the `ZttIssue`/`ZttCore` implementation and is installed in BJU3
+  when `HasZtt` is set.  The full XSAI Backend elaborates with this FU.
+- Ownership, descriptors, `amestatus.UN`, the seven Ztt CSRs, capability CSR
+  read-only behavior, and the Ztt CSR read-modify-write path are implemented.
+- The Ztt memory path is wired from ZttFU through `FuncUnitIO`, `ExeUnitIO`,
+  `ExuBlockIO` and `BackendIO` into `MemBlock`.  `ZttMemEngine` converts each
+  32-bit beat into TileLink Get/PutPartial on the uncached L2 xbar and is
+  tested against a `TLRAM` and a `TLXbar`.
+- The integration tests cover decode, CSR, ownership, type, packed conversion,
+  2D matrix multiply, reduction/prefix, gather/scatter/zip, compare, bitwise,
+  FP32 math, broadcast/conversion/zero, all five memory layouts, ExeUnit
+  execution, ZttFU-to-TLRAM and ExeUnit-to-TLRAM roundtrips.
+
+## Test evidence
+
+- Standalone Ztt suite: 62/62.
+- XSAI Ztt integration suite: 54 tests (run as classes; full 16-test
+  `ZttIntegrationTest` passed in about 55 minutes).
+- XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
+  `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
+- `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
+- `ZttCoreElabTest` constructs `XSCore` DTS bindings inside a `BindingScope`.
+
+## Performance evidence
+
+- Direct `ZttFU` issue latency: `ame.acquire`/`msettyp`/`mgettyp`/`mmove`/
+  `madd.ew` 3 cycles, `mexp2.ew` 19 cycles.
+- ExeUnit acceptance-to-completion for `ame.acquire`: 2 cycles after
+  acceptance in both single-FU and Alu/Ztt multi-FU tests.
+- ZttFU-to-`TLRAM` 16-beat `mss.1r`/`mls.1r`: 99 cycles each.  This excludes
+  TLB, L2, cache and system-memory effects.
+
+## Remaining/blocking work
+
+- **Virtual memory and ordering.**  `ZttMemEngine` currently sends the
+  programmer-provided address directly to the uncached L2 path.  It needs a
+  Ztt requestor in the DTLB, translation and PMP checking, access-fault/exception
+  propagation, load/store ordering, replay and ROB cancellation.  The DTLB
+  requestor count and its PTW/PMP/replace plumbing are fixed in MemBlock and
+  require a cross-cutting change.
+- **Functional pipeline execution.**  There is no functional issue-queue/ROB
+  test harness: tests exercise decode, ZttFU, ExeUnit, Backend elaboration and
+  the memory path separately.  The remaining integration needs the Ztt FU to be
+  driven by the real issue/writeback/ROB path.
+- **Closed full-core run.**  `XSCore`/`XSTile` cannot be elaborated standalone;
+  their Diplomacy graph needs the L2/SoC managers and interrupt sources.  There
+  is also no runnable full-core simulation environment in this workspace: the
+  NEMU/Spike shared libraries under `ready-to-run` are 0-byte placeholders.
+- **Final performance.**  Full issue/ROB/cache/TLB latency has not been
+  measured; current numbers are FU/ExeUnit/TL-path estimates.
+- **Verification memory.**  `ZttLocalMem` remains a verification-only scratch
+  memory behind `FuConfig.zttLocalMem`; it is not system memory.
