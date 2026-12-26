@@ -874,7 +874,8 @@ class DecodeUnit(implicit p: Parameters) extends XSModule with DecodeUnitConstan
 
   private val inst: XSInstBitFields = io.enq.ctrlFlow.instr.asTypeOf(new XSInstBitFields)
 
-  val decode_table: Array[(BitPat, List[BitPat])] = XDecode.table ++
+  val decode_table: Array[(BitPat, List[BitPat])] = (if (HasZtt) ZttXSDecoder.csrTable else Array()) ++
+    XDecode.table ++
     FpDecode.table ++
 //    FDivSqrtDecode.table ++
     BitmanipDecode.table ++
@@ -884,7 +885,7 @@ class DecodeUnit(implicit p: Parameters) extends XSModule with DecodeUnitConstan
     SvinvalDecode.table ++
     HypervisorDecode.table ++
     VecDecoder.table(HasVfexp2) ++
-    (if (HasZtt) ZttXSDecoder.table else OptionWrapper(HasMatrixExtension, MatrixDecoder.table(MatrixExtension)).getOrElse(Array())) ++
+    (if (HasZtt) ZttXSDecoder.zttTable else OptionWrapper(HasMatrixExtension, MatrixDecoder.table(MatrixExtension)).getOrElse(Array())) ++
     ZicondDecode.table ++
     ZimopDecode.table ++
     ZfaDecode.table ++

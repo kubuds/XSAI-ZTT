@@ -24,6 +24,17 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "DecodeUnit" should "route a Ztt CSR address to FuType.ztt" in {
+    val raw = csrRaw(rd = 1, addr = 0xCC2, rs1 = 0, f3 = 1)
+    test(new DecodeUnit()) { dut =>
+      dut.io.enq.ctrlFlow.instr.poke(raw.U)
+      dut.io.deq.decodedInst.fuType.expect(FuType.ztt.ohid.U)
+      dut.io.deq.decodedInst.selImm.expect(SelImm.IMM_ZTT)
+      dut.io.deq.decodedInst.imm.expect(raw.U)
+      dut.io.deq.decodedInst.rfWen.expect(true.B)
+    }
+  }
+
   "DecodeUnit" should "elaborate with the Ztt decode table" in {
     test(new DecodeUnit()) { dut =>
       dut.clock.step()
@@ -50,6 +61,9 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.io.deq.decodedInst.rfWen.expect(false.B)
     }
   }
+
+  private def csrRaw(rd: Int, addr: Int, rs1: Int, f3: Int): BigInt =
+    (BigInt(addr) << 20) | (BigInt(rs1) << 15) | (BigInt(f3) << 12) | (BigInt(rd) << 7) | 0x73
 
   private def issueRaw(dut: ZttFU, raw: BigInt, rs1: BigInt = 0, rs2: BigInt = 0): (BigInt, Boolean) = {
     dut.io.in.valid.poke(true.B)
@@ -98,8 +112,18 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "ZttFU" should "read and write a Ztt CSR through CSR instructions" in {
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      val (old, wen) = issueRaw(dut, csrRaw(rd = 1, addr = 0xCC2, rs1 = 0, f3 = 1), rs1 = ZttType.fp32)
+      assert(old == 0 && wen, s"csrrw old=$old wen=$wen")
+      val (typ, readWen) = issueRaw(dut, csrRaw(rd = 2, addr = 0xCC2, rs1 = 0, f3 = 2))
+      assert(typ == ZttType.fp32 && readWen, s"csrrs typ=$typ wen=$readWen")
+    }
+  }
+
   "ZttXSDecoder" should "map all 138 encodings to FuType.ztt and IMM_ZTT" in {
-    val table = ZttXSDecoder.table
+    val table = ZttXSDecoder.zttTable
     assert(table.length == 138, s"expected 138 entries, got ${table.length}")
     table.foreach { case (_, fields) =>
       assert(fields(3).value == FuType.ztt.ohid, "entry is not FuType.ztt")

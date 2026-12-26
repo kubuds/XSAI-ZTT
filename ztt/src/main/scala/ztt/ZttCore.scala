@@ -100,9 +100,10 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   val mem = Module(new ZttMem(p))
   val math = Module(new ZttMath(p))
 
-  val isMgmt = io.rawValid && (exec.io.op === ZttOp.ameAcquire || exec.io.op === ZttOp.ameRelease ||
+  val isMgmt = io.rawValid && io.rawInstr(6, 0) === "h2b".U &&
+    (exec.io.op === ZttOp.ameAcquire || exec.io.op === ZttOp.ameRelease ||
     exec.io.op === ZttOp.agettyp || exec.io.op === ZttOp.asettyp ||
-    exec.io.op === ZttOp.mgettyp || exec.io.op === ZttOp.msettyp)
+      exec.io.op === ZttOp.mgettyp || exec.io.op === ZttOp.msettyp)
   val mgmtCmd = Mux(exec.io.op === ZttOp.ameAcquire, ZttState.cmdAcquire,
     Mux(exec.io.op === ZttOp.ameRelease, ZttState.cmdRelease,
       Mux(exec.io.op === ZttOp.agettyp, ZttState.cmdAgettyp,
@@ -115,15 +116,29 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   val mgmtGprWen = exec.io.op === ZttOp.ameAcquire || exec.io.op === ZttOp.agettyp ||
     exec.io.op === ZttOp.mgettyp
 
+  // Standard CSR instructions targeting the Ztt CSR window.  They are carried
+  // on the raw path so the Ztt FU owns their read-modify-write semantics.
+  val isCsrOp = io.rawInstr(6, 0) === "h73".U &&
+    io.rawInstr(14, 12) =/= 0.U && io.rawInstr(14, 12) =/= 4.U
+  val isZttCsrAddr = io.rawInstr(31, 20) === "h800".U ||
+    (io.rawInstr(31, 20) >= "hcc0".U && io.rawInstr(31, 20) <= "hcc5".U)
+  val isCsr = io.rawValid && isCsrOp && isZttCsrAddr
+  val csrOp = io.rawInstr(13, 12)
+  val csrSrc = Mux(io.rawInstr(14), io.rawInstr(19, 15).pad(64), io.rawRs1)
+  val csrWrite = Mux(csrOp === 1.U, true.B,
+    Mux(csrOp === 2.U || csrOp === 3.U, csrSrc =/= 0.U, false.B))
+  val csrWdata = Mux(csrOp === 1.U, csrSrc,
+    Mux(csrOp === 2.U, state.io.csrRdata | csrSrc, state.io.csrRdata & ~csrSrc))
+
   // Command/CSR path.
   state.io.msNonOff := io.msNonOff
   state.io.cmd := Mux(isMgmt, mgmtCmd, io.cmd)
   state.io.idx := Mux(isMgmt, mgmtIdx, io.idx)
   state.io.xdata := Mux(isMgmt, mgmtXdata, io.xdata)
-  state.io.csrAddr := io.csrAddr
-  state.io.csrRen := io.csrRen
-  state.io.csrWen := io.csrWen
-  state.io.csrWdata := io.csrWdata
+  state.io.csrAddr := Mux(isCsr, io.rawInstr(31, 20), io.csrAddr)
+  state.io.csrRen := Mux(isCsr, true.B, io.csrRen)
+  state.io.csrWen := Mux(isCsr, csrWrite, io.csrWen)
+  state.io.csrWdata := Mux(isCsr, csrWdata, io.csrWdata)
   state.io.dbgMWe := io.dbgMWe
   state.io.dbgMAddr := io.dbgMAddr
   state.io.dbgMData := io.dbgMData
@@ -197,11 +212,14 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   state.io.accWriteData := exec.io.accWriteData
   state.io.unSet := (io.rawValid && exec.io.mUnSet) || mem.io.unSet || math.io.unSet
 
-  io.rawIllegal := io.rawValid && Mux(isMgmt, state.io.illegal, exec.io.illegal || !state.io.owned)
+  io.rawIllegal := io.rawValid && Mux(isMgmt || isCsr, state.io.illegal, exec.io.illegal || !state.io.owned)
   io.rawUnSet := io.rawValid && state.io.un
-  io.gprWen := io.rawValid && Mux(isMgmt, mgmtGprWen, exec.io.gprWen)
-  io.gprAddr := Mux(isMgmt, io.rawInstr(11, 7), exec.io.gprAddr)
-  io.gprData := Mux(isMgmt, state.io.rdata, exec.io.gprData)
+  io.gprWen := io.rawValid && Mux(isMgmt, mgmtGprWen,
+    Mux(isCsr, io.rawInstr(11, 7) =/= 0.U, exec.io.gprWen))
+  io.gprAddr := Mux(isMgmt, io.rawInstr(11, 7),
+    Mux(isCsr, io.rawInstr(11, 7), exec.io.gprAddr))
+  io.gprData := Mux(isMgmt, state.io.rdata,
+    Mux(isCsr, state.io.csrRdata, exec.io.gprData))
   io.csrRdata := state.io.csrRdata
   io.rdata := state.io.rdata
   io.illegal := state.io.illegal

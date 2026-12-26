@@ -25,12 +25,16 @@
   checks GPR-write advertisement (only `ame.acquire`, `agettyp`, `mgettyp` and
   `mmove*.x.m`), executes raw `ame.acquire`, `msettyp` and `mgettyp` through
   `ZttFU`, and performs a scalar-to-M-to-scalar `mmove32` roundtrip.
-- The XSAI integration test suite is green at 8 tests.
+- The XSAI integration test suite is green at 10 tests.
 - `DecodedInst.imm` is widened to 32 bits so the raw Ztt instruction is not
   truncated before issue; `ZttXSDecoder` now sets `xWen` only for encodings
   that actually write an X register.
-- Memory and CSR are still not wired into `ZttFU`; instructions using them will
-  not complete correctly in this configuration.  The configuration is a
+- Standard CSR instructions targeting the Ztt CSR window (`0x800`, `0xCC0`-`0xCC5`)
+  are now decoded to `FuType.ztt` and executed by `ZttCore`, which uses the
+  internal ZttState for read-modify-write semantics.  This is a Ztt-specific
+  decode override, not a connection to the XSAI CSR unit.
+- Memory is still not wired into `ZttFU`; memory instructions will not complete
+  correctly in this configuration.  The configuration is a
   bring-up scaffold, not a usable full Ztt core yet.
 - No Ztt unit is instantiated in the XSAI decode/issue/ROB/LSU pipeline.
 
