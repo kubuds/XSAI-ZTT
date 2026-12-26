@@ -1,13 +1,14 @@
 # Ztt prototype: interim performance characterization
 
-Status: interim, measured on the standalone Ztt RTL prototype, not on a
-complete XSAI pipeline.  All 138 v0.6 instruction encodings now have an
-execution path in the prototype; native XSAI issue/ROB/LSU integration remains
-the main open item, so the cycle numbers below are still IP-level estimates.
+Status: interim.  All 138 v0.6 instruction encodings have an execution path,
+and the Ztt FU is wired into XSAI `DecodeUnit`, BJU3 and the elaborated
+`Backend`.  The numbers below are still FU/ExeUnit-level measurements; there
+is no functional issue-queue/ROB/cache/TLB run or full-core benchmark yet.
 
 ## Method
 
-- Chiseltest with Verilator 5.048, N=4, AME_NELEM=16, UDS=32, 32-bit datatypes.
+- Chiseltest, N=4, AME_NELEM=16, UDS=32.  `ZttFU` functional tests use the
+  default Treadle backend; the BJU3 elaboration test uses Verilator 5.048.
 - The prototype memory port is a single-beat, zero-latency request interface.
   A 4x4 int32 square therefore takes 16 data beats, one element per cycle.
 - Measured by `ZttPerfTest`: `mls.rm` from the setup edge through the
@@ -35,7 +36,20 @@ numbers, not full-core latencies:
 
 The 19-cycle `mexp2` is the arithmetic/table sequence in `ZttMath`; the
 management and 2D integer operations complete in the wrapper's issue/complete
-overhead.  A real issue-queue/ROB path and cache/TLB effects remain unmeasured.
+overhead.
+
+### ExeUnit boundary
+
+`ZttExeUnitExecTest` measures the interval from the ExeUnit acceptance edge to
+the first output-valid pulse.  Both a single-FU `ZttCfg` ExeUnit and an
+`AluCfg`+`ZttCfg` ExeUnit report 2 cycles after acceptance for `ame.acquire`.
+The direct ZttFU measurement counts the acceptance cycle as well, so these two
+views describe the same 3-cycle total.  The ExeUnit dispatcher and multi-FU
+selection do not add a visible cycle for this case.
+
+A real issue-queue/ROB path, forwarding network, cache and TLB remain
+unmeasured.  Reductions and prefix operations run through the same raw ZttExec
+path, but were not separately latency-benchmarked.
 
 ## 4x4 int32 GEMM cycle model
 
@@ -68,10 +82,13 @@ claim about XSAI's eventual LSU latency.
 
 ## Limitations and open work
 
-- No native XSAI decode/issue/ROB integration; the core is still a standalone
-  Ztt RTL subproject plus a wrapper.
-- Memory has no translation, protection, access-fault, multi-cycle response or
-  ordering support.
+- The Ztt decode table, ZttFU, BJU3 ExeUnit and full XSAI Backend are integrated
+  at the RTL/elaboration level, but there is no functional issue-queue/ROB
+  execution run yet.  The standalone Ztt core and `ZttLocalMem` are still used
+  for memory functional verification.
+- The production memory endpoint is not connected: memory has no translation,
+  protection, access-fault, multi-cycle response or ordering support in the
+  XSAI path.
 - The implemented datatype baseline includes int32, packed int8/int16 for
   mpack/munpack, and FP32 for mfrint, the ldexp/redexp family, reciprocal/
   square-root, log2, exp2, sin/cos and tanh.  FP32 general arithmetic/matrix,
@@ -80,9 +97,9 @@ claim about XSAI's eventual LSU latency.
 - The FP32 transcendental paths use 1024-segment lookups with linear
   interpolation; their accuracy is implementation-defined and tested with
   explicit ULP/absolute tolerances.
-- Performance numbers are an instruction/beat model, not measured on the full
-  XSAI core. A final evaluation needs a real XSAI harness and representative
-  workloads.
+- Performance numbers are an instruction/beat and FU/ExeUnit latency model,
+  not measured on the full XSAI core. A final evaluation needs a real closed
+  SoC harness and representative workloads.
 - The full Verilator regression currently takes about an hour because of the
   HardFloat units and lookup tables; test splitting or area optimization is
   needed before routine use.

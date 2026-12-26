@@ -1,8 +1,15 @@
-# Ztt v0.6 IP (initial slice)
+# Ztt v0.6 IP and XSAI integration
 
-This subproject is the isolated, unit-testable home for the Ztt v0.6
-implementation in this XiangShan repository.  It is intentionally not wired
-into the XSAI decode/issue pipeline yet; that is a later integration step.
+This subproject contains the Ztt v0.6 IP and its XSAI integration.  The Ztt
+decode table, `ZttFU`, BJU3 execute unit and full XSAI `Backend` are wired and
+elaboration-tested.  Native production memory, functional issue-queue/ROB
+execution and a closed full-core SoC run remain open; `ZttLocalMem` is a
+verification-only stand-in.
+
+Current integration status and test commands are summarized in
+`docs/ztt/xsai-integration.md`.  The XSAI integration test suite has 25 tests:
+138-encoding decode, the 42-entry CSR window, FU/ExeUnit execution, a 2D GEMM,
+row/column reductions, local-memory roundtrip, and full-Backend elaboration.
 
 ## Current configuration
 
@@ -13,7 +20,7 @@ into the XSAI decode/issue pipeline yet; that is a later integration step.
 | `AME_UNIT_DATATYPE_SIZE` | 32 |
 | `AME_NUM_M_REGS` | 16 |
 | `AME_NUM_ACC_REGS` | 4 |
-| Supported datatypes (initial) | int32, uint32, FP32 |
+| Supported datatypes | int32/uint32, packed/unpacked int8/int16 in selected paths, selected FP32 math paths |
 
 The initial datatype set is 32-bit only.  This deliberately avoids pack/group
 formation for 8/16/64-bit types until the 32-bit execution path is complete.
@@ -36,10 +43,11 @@ Unsupported operation/datatype tuples must follow v0.6: set
 
 ## Running the tests
 
-From this directory, with Mill and Verilator on `PATH`:
+From the repository root, with Mill and Verilator on `PATH`:
 
 ```bash
 mill -i ztt.test
+mill -i xiangshan.test.testOnly xiangshan.ZttIntegrationTest
 ```
 
 The current test suite covers reset/privilege gates, acquire descriptor

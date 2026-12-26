@@ -49,11 +49,14 @@ class ZttExeUnitExecTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.clock.step()
       dut.io.in.valid.poke(false.B)
       var guard = 0
+      var cycles = 0
       while (dut.io.out.valid.peek().litValue == 0 && guard < 200) {
         dut.clock.step()
         guard += 1
+        cycles += 1
       }
-      assert(dut.io.out.valid.peek().litToBoolean, "BJU3 Ztt instruction did not complete")
+      assert(dut.io.out.valid.peek().litToBoolean, "multi-FU Ztt instruction did not complete")
+      println(s"[ztt-exeunit-bench] multi-fu acquire=$cycles")
       dut.io.out.bits.data(0).expect(1.U)
       dut.io.out.bits.intWen.get.expect(true.B)
     }
@@ -87,11 +90,14 @@ class ZttExeUnitExecTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.clock.step()
       dut.io.in.valid.poke(false.B)
       var guard = 0
+      var cycles = 0
       while (dut.io.out.valid.peek().litValue == 0 && guard < 200) {
         dut.clock.step()
         guard += 1
+        cycles += 1
       }
       assert(dut.io.out.valid.peek().litToBoolean, "Ztt ExeUnit did not complete")
+      println(s"[ztt-exeunit-bench] single-fu acquire=$cycles")
       dut.io.out.bits.data(0).expect(1.U)
       dut.io.out.bits.intWen.get.expect(true.B)
     }
