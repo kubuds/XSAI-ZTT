@@ -51,13 +51,13 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
-  private def issueRaw(dut: ZttFU, raw: BigInt, rs1: BigInt = 0): (BigInt, Boolean) = {
+  private def issueRaw(dut: ZttFU, raw: BigInt, rs1: BigInt = 0, rs2: BigInt = 0): (BigInt, Boolean) = {
     dut.io.in.valid.poke(true.B)
     dut.io.out.ready.poke(true.B)
     dut.io.flush.valid.poke(false.B)
     dut.io.in.bits.ctrl.rfWen.get.poke(true.B)
     dut.io.in.bits.data.src(0).poke(rs1.U)
-    dut.io.in.bits.data.src(1).poke(0.U)
+    dut.io.in.bits.data.src(1).poke(rs2.U)
     dut.io.in.bits.data.imm.poke(raw.U)
     while (!dut.io.in.ready.peek().litToBoolean) {
       dut.clock.step()
@@ -84,6 +84,17 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       assert(!setWen, "msettyp unexpectedly wrote GPR")
       val (typ, getWen) = issueRaw(dut, ZttDecode.byName("mgettyp").value | (BigInt(2) << 7))
       assert(typ == ZttType.fp32 && getWen, s"mgettyp typ=$typ wen=$getWen")
+    }
+  }
+
+  "ZttFU" should "move a 32-bit scalar through an M register" in {
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      val (_, writeWen) = issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = 0x12345678L)
+      assert(!writeWen, "mmove32.m.x should not write GPR")
+      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7))
+      assert(readWen, "mmove32.x.m should write GPR")
+      assert(data == 0x12345678L, s"mmove32 roundtrip data=${data.toString(16)}")
     }
   }
 
