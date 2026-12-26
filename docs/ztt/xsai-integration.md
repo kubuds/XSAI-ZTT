@@ -13,10 +13,15 @@
 - A first XSAI-side wrapper exists: `FuType.ztt`, `FuConfig.ZttCfg` and
   `wrapper.ZttFU`.  It wraps `ZttIssue`, carries the raw 32-bit instruction in
   the immediate field and returns a held 64-bit GPR result.  The raw path is
-  now represented through `SelImm.IMM_ZTT`/`Imm_ZTT`, and `ZttCfg` declares
-  that immediate type.  It is not yet instantiated by an issue queue, has no
-  decoder entry, and does not connect memory or CSR so those instructions are
-  not usable through this wrapper yet.
+  represented through `SelImm.IMM_ZTT`/`Imm_ZTT`.
+- `ZttXSDecoder` now generates a 138-entry XSAI decode table and feeds
+  `FuType.ztt`/`IMM_ZTT`; it reserves two integer sources and one integer
+  destination for every encoding and sets `noSpec`.  `XSCoreParameters.HasZtt`
+  selects this table in place of the legacy matrix table, and `ZttConfig`
+  enables it.  `ZttCfg` is added to the BJU3 execute unit when `HasZtt` is set.
+- Memory and CSR are still not wired into `ZttFU`; instructions using them will
+  not complete correctly in this configuration.  The configuration is a
+  bring-up scaffold, not a usable full Ztt core yet.
 - No Ztt unit is instantiated in the XSAI decode/issue/ROB/LSU pipeline.
 
 ## Structural constraint

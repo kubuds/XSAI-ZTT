@@ -77,6 +77,7 @@ case class XSCoreParameters
   HasFPU: Boolean = true,
   HasVPU: Boolean = true,
   HasVfexp2: Boolean = true,
+  HasZtt: Boolean = false,
   HasCustomCSRCacheOp: Boolean = true,
   FetchWidth: Int = 8,
   AsidLength: Int = 16,
@@ -436,7 +437,7 @@ case class XSCoreParameters
       ), numEntries = IssueQueueSize, numEnq = 2, numComp = IssueQueueCompEntrySize),
       IssueBlockParams(Seq(
         ExeUnitParams("ALU3", Seq(AluCfg), Seq(IntWB(port = 3, 0)), Seq(Seq(IntRD(6, 0)), Seq(IntRD(7, 0))), true, 2),
-        ExeUnitParams("BJU3", Seq(CsrCfg, FenceCfg, DivCfg) ++ (if (HasMatrixExtension) Seq(McfgCfg) else Nil), Seq(IntWB(port = 4, 1)), Seq(Seq(IntRD(0, 1)), Seq(IntRD(1, 1)))),
+        ExeUnitParams("BJU3", Seq(CsrCfg, FenceCfg, DivCfg) ++ (if (HasMatrixExtension) Seq(McfgCfg) else Nil) ++ (if (HasZtt) Seq(ZttCfg) else Nil), Seq(IntWB(port = 4, 1)), Seq(Seq(IntRD(0, 1)), Seq(IntRD(1, 1)))),
       ), numEntries = IssueQueueSize, numEnq = 2, numComp = IssueQueueCompEntrySize),
     ) ++ (
       if (HasMatrixExtension) Seq(
@@ -744,6 +745,7 @@ trait HasXSParameter {
   def HasFPU = coreParams.HasFPU
   def HasVPU = coreParams.HasVPU
   def HasVfexp2 = coreParams.HasVfexp2
+  def HasZtt = coreParams.HasZtt
   def HasCustomCSRCacheOp = coreParams.HasCustomCSRCacheOp
   def FetchWidth = coreParams.FetchWidth
   def PredictWidth = FetchWidth * (if (HasCExtension) 2 else 1)

@@ -884,7 +884,7 @@ class DecodeUnit(implicit p: Parameters) extends XSModule with DecodeUnitConstan
     SvinvalDecode.table ++
     HypervisorDecode.table ++
     VecDecoder.table(HasVfexp2) ++
-    OptionWrapper(HasMatrixExtension, MatrixDecoder.table(MatrixExtension)).getOrElse(Array()) ++
+    (if (HasZtt) ZttXSDecoder.table else OptionWrapper(HasMatrixExtension, MatrixDecoder.table(MatrixExtension)).getOrElse(Array())) ++
     ZicondDecode.table ++
     ZimopDecode.table ++
     ZfaDecode.table ++
