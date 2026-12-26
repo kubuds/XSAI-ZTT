@@ -100,11 +100,26 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   val mem = Module(new ZttMem(p))
   val math = Module(new ZttMath(p))
 
+  val isMgmt = io.rawValid && (exec.io.op === ZttOp.ameAcquire || exec.io.op === ZttOp.ameRelease ||
+    exec.io.op === ZttOp.agettyp || exec.io.op === ZttOp.asettyp ||
+    exec.io.op === ZttOp.mgettyp || exec.io.op === ZttOp.msettyp)
+  val mgmtCmd = Mux(exec.io.op === ZttOp.ameAcquire, ZttState.cmdAcquire,
+    Mux(exec.io.op === ZttOp.ameRelease, ZttState.cmdRelease,
+      Mux(exec.io.op === ZttOp.agettyp, ZttState.cmdAgettyp,
+        Mux(exec.io.op === ZttOp.asettyp, ZttState.cmdAsettyp,
+          Mux(exec.io.op === ZttOp.mgettyp, ZttState.cmdMgettyp, ZttState.cmdMsettyp)))))
+  val mgmtIdx = Mux(exec.io.op === ZttOp.agettyp || exec.io.op === ZttOp.mgettyp,
+    io.rawInstr(19, 15), io.rawInstr(11, 7))
+  val mgmtXdata = Mux(exec.io.op === ZttOp.ameAcquire || exec.io.op === ZttOp.asettyp ||
+    exec.io.op === ZttOp.msettyp, io.rawRs1, 0.U)
+  val mgmtGprWen = exec.io.op === ZttOp.ameAcquire || exec.io.op === ZttOp.agettyp ||
+    exec.io.op === ZttOp.mgettyp
+
   // Command/CSR path.
   state.io.msNonOff := io.msNonOff
-  state.io.cmd := io.cmd
-  state.io.idx := io.idx
-  state.io.xdata := io.xdata
+  state.io.cmd := Mux(isMgmt, mgmtCmd, io.cmd)
+  state.io.idx := Mux(isMgmt, mgmtIdx, io.idx)
+  state.io.xdata := Mux(isMgmt, mgmtXdata, io.xdata)
   state.io.csrAddr := io.csrAddr
   state.io.csrRen := io.csrRen
   state.io.csrWen := io.csrWen
@@ -182,11 +197,11 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   state.io.accWriteData := exec.io.accWriteData
   state.io.unSet := (io.rawValid && exec.io.mUnSet) || mem.io.unSet || math.io.unSet
 
-  io.rawIllegal := io.rawValid && (exec.io.illegal || !state.io.owned)
+  io.rawIllegal := io.rawValid && Mux(isMgmt, state.io.illegal, exec.io.illegal || !state.io.owned)
   io.rawUnSet := io.rawValid && state.io.un
-  io.gprWen := io.rawValid && exec.io.gprWen
-  io.gprAddr := exec.io.gprAddr
-  io.gprData := exec.io.gprData
+  io.gprWen := io.rawValid && Mux(isMgmt, mgmtGprWen, exec.io.gprWen)
+  io.gprAddr := Mux(isMgmt, io.rawInstr(11, 7), exec.io.gprAddr)
+  io.gprData := Mux(isMgmt, state.io.rdata, exec.io.gprData)
   io.csrRdata := state.io.csrRdata
   io.rdata := state.io.rdata
   io.illegal := state.io.illegal

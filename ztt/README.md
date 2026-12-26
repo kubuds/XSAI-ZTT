@@ -308,6 +308,18 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - Tests cover zero, small/large finite values, sign symmetry and saturation
   with a documented ULP/absolute tolerance.
 
+## Raw management instructions
+
+- The six resource/datatype management encodings (`ame.acquire`,
+  `ame.release`, `agettyp`, `asettyp`, `mgettyp`, `msettyp`) now execute through
+  the `ZttCore` raw-instruction path instead of only through the external
+  command port.
+- The core decodes the raw management instruction, drives the state command
+  port with its index/descriptor operands, and writes the acquire status or
+  gettyp descriptor to the destination GPR.
+- The new core test exercises acquire, msettyp, mgettyp, asettyp, agettyp and
+  release without using the command port.
+
 ## Next increments
 
 The planned sequence is documented in

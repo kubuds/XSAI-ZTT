@@ -61,6 +61,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     val accWriteData = Output(UInt(p.accWidth.W))
     val mUnSet = Output(Bool())
     val illegal = Output(Bool())
+    val op = Output(UInt(8.W))
     val gprWen = Output(Bool())
     val gprAddr = Output(UInt(5.W))
     val gprData = Output(UInt(64.W))
@@ -68,6 +69,7 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
 
   val decoder = Module(new ZttDecoder)
   decoder.io.instr := io.instr
+  io.op := decoder.io.op
 
   val md = io.instr(11, 7)
   val ms1 = io.instr(19, 15)
