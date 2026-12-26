@@ -56,4 +56,17 @@ class ZttCsrIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       assert(xsatWen && xsat == 1, s"amexsat=${xsat.toString(16)}")
     }
   }
+
+  "ZttFU" should "reject writes to read-only capability CSRs" in {
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      val (status, wen) = issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      assert(status == 1 && wen, s"acquire status=$status wen=$wen")
+      issueRaw(dut, csrRaw(rd = 2, addr = 0xCC0, rs1 = 1, f3 = 1), rs1 = 1)
+      assert(dut.io.out.bits.ctrl.exceptionVec.get(ExceptionNO.illegalInstr).peek().litToBoolean,
+        "write to read-only amenlen should be illegal")
+      issueRaw(dut, csrRaw(rd = 2, addr = 0xCC1, rs1 = 1, f3 = 1), rs1 = 1)
+      assert(dut.io.out.bits.ctrl.exceptionVec.get(ExceptionNO.illegalInstr).peek().litToBoolean,
+        "write to read-only ameudsz should be illegal")
+    }
+  }
 }
