@@ -51,6 +51,17 @@ A real issue-queue/ROB path, forwarding network, cache and TLB remain
 unmeasured.  Reductions and prefix operations run through the same raw ZttExec
 path, but were not separately latency-benchmarked.
 
+### ZttFU to TileLink memory path
+
+`ZttMemPathIntegrationTest` runs `mss.1r` and `mls.1r` through `ZttFU`,
+`ZttMemEngine` and a `TLRAM` and counts cycles from the issue handshake through
+completion.  Both the 16-beat store and the 16-beat load measured 99 cycles.
+This includes the TL Get/PutPartial transaction and engine response for every
+32-bit beat, but uses a fast local TLRAM as the TL manager.  It excludes TLB
+translation, L2, cache allocation, and system-level memory latency, so it is a
+lower bound for the physical-address path rather than a full-core memory
+latency.
+
 ## 4x4 int32 GEMM cycle model
 
 Ztt (2 loads + 1 multiply + Acc-to-M + 1 store):
