@@ -332,6 +332,15 @@ M registers, executes `madd.ew`, and checks the write back into M2.
 - This is the instruction-side boundary intended for a future XSAI functional
   unit; the XSAI decode/ROB/LSU integration itself is still open.
 
+## Current regression state
+
+- Full standalone Ztt Verilator regression (`ztt.test`): **62/62 tests pass**,
+  about 66 minutes on the current host.
+- XSAI integration suite (`xiangshan.ZttIntegrationTest` plus
+  `xiangshan.ZttDecodeAllTest`): **17 tests pass**.
+- Production memory still uses the unconnected Ztt memory request port; only
+  the verification-only `ZttLocalMem` exists.
+
 ## Next increments
 
 The planned sequence is documented in
