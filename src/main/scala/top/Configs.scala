@@ -294,6 +294,17 @@ object MatrixCuteConfig {
 class ZttConfig(n: Int) extends Config(
   new MinimalConfig(n).alter((site, here, up) => {
     case XSTileKey => up(XSTileKey).map(_.copy(HasZtt = true))
+    case LogUtilsOptionsKey => LogUtilsOptions(
+      enableDebug = false,
+      enablePerf = false,
+      fpgaPlatform = false
+    )
+    case PerfCounterOptionsKey => PerfCounterOptions(
+      enablePerfPrint = false,
+      enablePerfDB = false,
+      perfLevel = XSPerfLevel.VERBOSE,
+      perfDBHartID = 0
+    )
   })
 )
 
