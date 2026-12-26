@@ -7,9 +7,9 @@ execution, TLB/permission/ordering semantics, and a closed full-core SoC run
 remain open; `ZttLocalMem` is a verification-only stand-in.
 
 Current integration status and test commands are summarized in
-`docs/ztt/xsai-integration.md`.  The XSAI integration test suite has 53 tests:
+`docs/ztt/xsai-integration.md`.  The XSAI integration test suite has 54 tests:
 138-encoding decode, the 42-entry CSR window, FU/ExeUnit execution, a 2D GEMM,
-reductions and prefix, packed-type conversion, gather/scatter/zip/compare/bitwise, FP32 math, broadcast moves/conversions/zero, strided memory, TL memory
+reductions and prefix, packed-type conversion, gather/scatter/zip/compare/bitwise, FP32 math, broadcast moves/conversions/zero, strided and transposed-strided memory, TL memory
 engine and `ZttMemEngine`/`TLRAM` roundtrips, and full-Backend elaboration.
 
 ## Current configuration
