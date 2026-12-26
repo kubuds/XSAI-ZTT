@@ -8,7 +8,7 @@ import top.ZttConfig
 import xiangshan.backend.decode.{DecodeUnit, ZttXSDecoder}
 import xiangshan.backend.fu.{FuConfig, FuType}
 import xiangshan.backend.fu.wrapper.ZttFU
-import ztt.ZttDecode
+import ztt.{ZttDecode, ZttType}
 
 class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
   behavior of "Ztt XSAI integration"
@@ -48,6 +48,42 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.io.deq.decodedInst.fuType.expect(FuType.ztt.ohid.U)
       dut.io.deq.decodedInst.imm.expect(raw.U)
       dut.io.deq.decodedInst.rfWen.expect(false.B)
+    }
+  }
+
+  private def issueRaw(dut: ZttFU, raw: BigInt, rs1: BigInt = 0): (BigInt, Boolean) = {
+    dut.io.in.valid.poke(true.B)
+    dut.io.out.ready.poke(true.B)
+    dut.io.flush.valid.poke(false.B)
+    dut.io.in.bits.ctrl.rfWen.get.poke(true.B)
+    dut.io.in.bits.data.src(0).poke(rs1.U)
+    dut.io.in.bits.data.src(1).poke(0.U)
+    dut.io.in.bits.data.imm.poke(raw.U)
+    while (!dut.io.in.ready.peek().litToBoolean) {
+      dut.clock.step()
+    }
+    dut.clock.step()
+    dut.io.in.valid.poke(false.B)
+    var guard = 0
+    while (dut.io.out.valid.peek().litValue == 0 && guard < 200) {
+      dut.clock.step()
+      guard += 1
+    }
+    assert(dut.io.out.valid.peek().litToBoolean, "ZttFU did not produce a result")
+    val data = dut.io.out.bits.res.data.peek().litValue
+    val wen = dut.io.out.bits.ctrl.rfWen.get.peek().litToBoolean
+    dut.clock.step()
+    (data, wen)
+  }
+
+  "ZttFU" should "keep M datatype state across instructions" in {
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      val (status, wen) = issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      assert(status == 1 && wen, s"acquire status=$status wen=$wen")
+      val (_, setWen) = issueRaw(dut, ZttDecode.byName("msettyp").value, rs1 = ZttType.fp32)
+      assert(!setWen, "msettyp unexpectedly wrote GPR")
+      val (typ, getWen) = issueRaw(dut, ZttDecode.byName("mgettyp").value | (BigInt(2) << 7))
+      assert(typ == ZttType.fp32 && getWen, s"mgettyp typ=$typ wen=$getWen")
     }
   }
 

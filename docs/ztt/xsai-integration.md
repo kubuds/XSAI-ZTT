@@ -23,8 +23,8 @@
   `ZttConfig`, confirms the 138-entry table maps every encoding to
   `FuType.ztt`/`IMM_ZTT`, checks that the full raw instruction survives decode,
   checks GPR-write advertisement (only `ame.acquire`, `agettyp`, `mgettyp` and
-  `mmove*.x.m`), and executes a raw `ame.acquire` through `ZttFU` (result 1
-  and GPR writeback).
+  `mmove*.x.m`), and executes raw `ame.acquire`, `msettyp` and `mgettyp` through
+  `ZttFU`, including M-datatype state persistence across instructions.
 - `DecodedInst.imm` is widened to 32 bits so the raw Ztt instruction is not
   truncated before issue; `ZttXSDecoder` now sets `xWen` only for encodings
   that actually write an X register.
