@@ -1183,12 +1183,12 @@ class DecodeUnit(implicit p: Parameters) extends XSModule with DecodeUnitConstan
   io.deq.uopInfo.lmul := uopInfoGen.io.out.uopInfo.lmul
 
   // The same as above, but for tlenb, trlenb, alenb, msync, mtilem, mtilen, mtilek
-  val isCsrrTlenb = isCsrr && inst.CSRIDX === CSRs.tlenb.U
-  val isCsrrTrlenb = isCsrr && inst.CSRIDX === CSRs.trlenb.U
-  val isCsrrAlenb = isCsrr && inst.CSRIDX === CSRs.alenb.U
-  val isCsrrMtilem = isCsrr && inst.CSRIDX === CSRs.mtilem.U
-  val isCsrrMtilen = isCsrr && inst.CSRIDX === CSRs.mtilen.U
-  val isCsrrMtilek = isCsrr && inst.CSRIDX === CSRs.mtilek.U
+  val isCsrrTlenb = if (HasZtt) false.B else isCsrr && inst.CSRIDX === CSRs.tlenb.U
+  val isCsrrTrlenb = if (HasZtt) false.B else isCsrr && inst.CSRIDX === CSRs.trlenb.U
+  val isCsrrAlenb = if (HasZtt) false.B else isCsrr && inst.CSRIDX === CSRs.alenb.U
+  val isCsrrMtilem = if (HasZtt) false.B else isCsrr && inst.CSRIDX === CSRs.mtilem.U
+  val isCsrrMtilen = if (HasZtt) false.B else isCsrr && inst.CSRIDX === CSRs.mtilen.U
+  val isCsrrMtilek = if (HasZtt) false.B else isCsrr && inst.CSRIDX === CSRs.mtilek.U
   val isCsrrMsync  = isCsrr && inst.CSRIDX === CSRs.msync.U
 
   // decode for SoftPrefetch instructions (prefetch.w / prefetch.r / prefetch.i)

@@ -30,9 +30,13 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 17 tests, including an
-  all-138-encoding `DecodeUnit` mapping test, a 4x4 2D matrix multiply and a
-  store/load square roundtrip through `ZttLocalMem`.
+- The XSAI integration test suite is green at 18 tests, including an
+  all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
+  decode test, a 4x4 2D matrix multiply and a store/load square roundtrip
+  through `ZttLocalMem`.
+- The legacy XSAI matrix CSRs share the Ztt CSR addresses, so the legacy
+  `tlenb`/`trlenb`/`alenb`/`msync`/`mtilem` decode overrides are disabled when
+  `HasZtt` is set.
 - The local memory is a verification harness only; the production Ztt
   configuration still has no XSAI LSU connection.  `ZttIntegrationTest`
   also reports direct `ZttFU` issue latencies for management, 2D integer and

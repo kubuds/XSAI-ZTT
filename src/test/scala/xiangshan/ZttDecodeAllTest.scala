@@ -27,4 +27,18 @@ class ZttDecodeAllTest extends AnyFlatSpec with ChiselScalatestTester {
       }
     }
   }
+
+  "DecodeUnit" should "route the full Ztt CSR window" in {
+    val addrs = Seq(0x800, 0xCC0, 0xCC1, 0xCC2, 0xCC3, 0xCC4, 0xCC5)
+    val funct3 = Seq(1, 2, 3, 5, 6, 7)
+    test(new DecodeUnit()) { dut =>
+      for (addr <- addrs; f3 <- funct3) {
+        val raw = (BigInt(addr) << 20) | (BigInt(f3) << 12) | 0x73
+        dut.io.enq.ctrlFlow.instr.poke(raw.U)
+        dut.io.deq.decodedInst.fuType.expect(FuType.ztt.ohid.U)
+        dut.io.deq.decodedInst.selImm.expect(SelImm.IMM_ZTT)
+        dut.io.deq.decodedInst.imm.expect(raw.U)
+      }
+    }
+  }
 }
