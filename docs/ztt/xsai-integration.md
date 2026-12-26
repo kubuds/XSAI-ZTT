@@ -20,8 +20,9 @@
   selects this table in place of the legacy matrix table, and `ZttConfig`
   enables it.  `ZttCfg` is added to the BJU3 execute unit when `HasZtt` is set.
 - `ZttIntegrationTest` now elaborates both `ZttFU` and `DecodeUnit` under
-  `ZttConfig`, confirming the wrapper and the Ztt decode table build in the
-  XSAI parameter context.
+  `ZttConfig`, confirms the 138-entry table maps every encoding to
+  `FuType.ztt`/`IMM_ZTT`, and executes a raw `ame.acquire` through `ZttFU`
+  (result 1 and GPR writeback).
 - Memory and CSR are still not wired into `ZttFU`; instructions using them will
   not complete correctly in this configuration.  The configuration is a
   bring-up scaffold, not a usable full Ztt core yet.

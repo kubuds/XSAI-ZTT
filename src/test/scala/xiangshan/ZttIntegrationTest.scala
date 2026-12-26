@@ -5,9 +5,10 @@ import chiseltest._
 import org.chipsalliance.cde.config.Parameters
 import org.scalatest.flatspec.AnyFlatSpec
 import top.ZttConfig
-import xiangshan.backend.decode.DecodeUnit
-import xiangshan.backend.fu.FuConfig
+import xiangshan.backend.decode.{DecodeUnit, ZttXSDecoder}
+import xiangshan.backend.fu.{FuConfig, FuType}
 import xiangshan.backend.fu.wrapper.ZttFU
+import ztt.ZttDecode
 
 class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
   behavior of "Ztt XSAI integration"
@@ -26,6 +27,42 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
   "DecodeUnit" should "elaborate with the Ztt decode table" in {
     test(new DecodeUnit()) { dut =>
       dut.clock.step()
+    }
+  }
+
+  "ZttXSDecoder" should "map all 138 encodings to FuType.ztt and IMM_ZTT" in {
+    val table = ZttXSDecoder.table
+    assert(table.length == 138, s"expected 138 entries, got ${table.length}")
+    table.foreach { case (_, fields) =>
+      assert(fields(3).value == FuType.ztt.ohid, "entry is not FuType.ztt")
+      assert(fields(14).value == SelImm.IMM_ZTT.litValue, "entry does not use IMM_ZTT")
+    }
+  }
+
+  "ZttFU" should "execute ame.acquire from a raw Ztt instruction" in {
+    val raw = ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7)
+    test(new ZttFU(FuConfig.ZttCfg)) { dut =>
+      dut.io.in.valid.poke(false.B)
+      dut.io.out.ready.poke(true.B)
+      dut.io.flush.valid.poke(false.B)
+      dut.io.in.bits.ctrl.rfWen.get.poke(true.B)
+      dut.io.in.bits.data.src(0).poke(0.U)
+      dut.io.in.bits.data.src(1).poke(0.U)
+      dut.io.in.bits.data.imm.poke(raw.U)
+      dut.io.in.valid.poke(true.B)
+      while (!dut.io.in.ready.peek().litToBoolean) {
+        dut.clock.step()
+      }
+      dut.clock.step()
+      dut.io.in.valid.poke(false.B)
+      var guard = 0
+      while (dut.io.out.valid.peek().litValue == 0 && guard < 200) {
+        dut.clock.step()
+        guard += 1
+      }
+      assert(dut.io.out.valid.peek().litToBoolean, "ZttFU did not produce a result")
+      dut.io.out.bits.res.data.expect(1.U)
+      dut.io.out.bits.ctrl.rfWen.get.expect(true.B)
     }
   }
 }
