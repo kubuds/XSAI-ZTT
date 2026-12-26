@@ -29,7 +29,10 @@
   an FP32 `mexp2.ew` result (`2^1 = 2`) through M and GPR.  CSR coverage also
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.
-- The XSAI integration test suite is green at 14 tests.  `ZttIntegrationTest`
+- The XSAI integration test suite is green at 15 tests, including a
+  store/load square roundtrip through `ZttLocalMem`.
+- The local memory is a verification harness only; the production Ztt
+  configuration still has no XSAI LSU connection.  `ZttIntegrationTest`
   also reports direct `ZttFU` issue latencies for management, 2D integer and
   `mexp2` operations.
 - `DecodedInst.imm` is widened to 32 bits so the raw Ztt instruction is not
@@ -39,8 +42,11 @@
   are now decoded to `FuType.ztt` and executed by `ZttCore`, which uses the
   internal ZttState for read-modify-write semantics.  This is a Ztt-specific
   decode override, not a connection to the XSAI CSR unit.
-- Memory is still not wired into `ZttFU`; memory instructions will not complete
-  correctly in this configuration.  The configuration is a
+- Memory is still not wired into the XSAI LSU.  A `ZttLocalMem` verification
+  scratch memory exists behind `FuConfig.zttLocalMem` (default false) and a
+  test-only `ZttCfg.copy(zttLocalMem = true)`; it validates the Ztt memory data
+  path but is not system memory.  The production `ZttCfg` leaves the memory
+  request port unready.  The configuration is a
   bring-up scaffold, not a usable full Ztt core yet.
 - No Ztt unit is instantiated in the XSAI decode/issue/ROB/LSU pipeline.
 

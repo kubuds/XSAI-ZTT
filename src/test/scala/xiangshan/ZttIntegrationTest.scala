@@ -194,6 +194,22 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "ZttFU" should "store and load a square through its verification memory" in {
+    val localCfg = FuConfig.ZttCfg.copy(name = "zttLocalMem", zttLocalMem = true)
+    test(new ZttFU(localCfg)) { dut =>
+      issueRaw(dut, ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7))
+      issueRaw(dut, ZttDecode.byName("msettyp").value, rs1 = ZttType.int32)
+      issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(1) << 7), rs1 = ZttType.int32)
+      issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = 0x12345678L)
+      issueRaw(dut, ZttDecode.byName("mss.rm").value, rs1 = 0)
+      issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(1) << 7), rs1 = ZttType.int32)
+      issueRaw(dut, ZttDecode.byName("mls.rm").value | (BigInt(1) << 7), rs1 = 0)
+      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(1) << 20))
+      assert(readWen, "memory load result read should write GPR")
+      assert(data == 0x12345678L, s"memory roundtrip data=${data.toString(16)}")
+    }
+  }
+
   "ZttXSDecoder" should "map all 138 encodings to FuType.ztt and IMM_ZTT" in {
     val table = ZttXSDecoder.zttTable
     assert(table.length == 138, s"expected 138 entries, got ${table.length}")
