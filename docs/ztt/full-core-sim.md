@@ -13,9 +13,10 @@ Difftest 打开时完成 elaboration。AME_spike 侧的基础 `ref_state_t` /
 1. `XiangShanSim` 的完整 elaboration 生成约 1.8 GB `SimTop.fir`；
 2. 直接使用 firtool 将 FIR 转成 2248 个 SystemVerilog 文件，并生成/处理
    SRAM 宏；
-3. 使用 Verilator 生成 7442 个 C++ 仿真文件；
-4. C++ emulator 编译未完成：本环境在编译 7442 个文件时被外部终止，且
-   缺少 `sqlite3.h`，因此 ChiselDB 需要关闭。
+3. 使用 Verilator 生成 7442 个 C++ 仿真文件；在 `--flatten --no-assert`
+   优化下 C++ 模型约 1.6 GB；
+4. C++ emulator 编译未完成：本环境在 10 分钟内只编译出 64 个对象文件，
+   随后被外部终止，且缺少 `sqlite3.h`，因此 ChiselDB 需要关闭。
 
 因此下面记录的是**已准备的入口与当前构建断点**，尚不是通过验证的全核运行
 结果。

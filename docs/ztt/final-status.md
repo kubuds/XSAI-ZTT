@@ -88,8 +88,9 @@ ROB integration described below.
   A standalone AME_spike simulator and a local base adapter for the XSAI
   `ref_state_t`/`difftest_init_v2` v2 ABI are built (see
   `docs/ztt/amespike-v2-adapter.md`); the ABI round-trip test passes.  The full
-  Ztt SoC was lowered to 2248 SystemVerilog files and 7442 Verilator C++ files,
-  but the C++ emulator compilation did not complete in this environment (the
+  Ztt SoC was lowered to 2248 SystemVerilog files and 7442 Verilator C++ files;
+  with `--flatten --no-assert` the generated C++ is about 1.6 GB, but compilation
+  reached only 64 object files before being terminated by the environment (the
   local build also lacks sqlite3 headers, so ChiselDB was disabled).  Therefore
   `build/emu`, boot/load, and actual Spike-vs-RTL Difftest execution are still
   missing.  AME matrix/M/Acc replay and trigger/SDTRIG state compatibility are
