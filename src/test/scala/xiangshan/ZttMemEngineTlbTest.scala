@@ -26,7 +26,7 @@ class ZttMemEngineTlbScope()(implicit p: Parameters) extends LazyModule with Bin
 class ZttMemEngineTlbScopeModule(outer: ZttMemEngineTlbScope) extends LazyModuleImp(outer) {
   val io = IO(new Bundle {
     val mem = Flipped(new ZttMemPort)
-    val tlb = new TlbRequestIO()
+    val tlb = new TlbRequestIO(nRespDups = 2)
   })
   val eng = outer.engine.module
   val _ = outer.ram.module

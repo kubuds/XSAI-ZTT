@@ -114,8 +114,9 @@ The port is now connected inside MemBlock to the stream-prefetch DTLB
 requestor when the prefetcher is disabled.  `ZttConfig` inherits
 `prefetcher = None`, so this configuration enables translation and requires
 the stream requestor to be free.  Configurations with a prefetcher are rejected
-while the Ztt requestor is reusing that port.  This is still an interim
-arrangement: a dedicated Ztt DTLB requestor, PMP/PMA checks, TLB exceptions,
-access faults, ordering, replay and ROB semantics are not handled.  The
+while the Ztt requestor is reusing that port.  This path is now elaborated as part of the full `XSTop` SoC.  It is still an
+interim arrangement: a dedicated Ztt DTLB requestor, PMP/PMA checks, TLB
+exceptions, access faults, ordering, replay and ROB semantics are not handled,
+and no full-core functional memory test has been run.  The
 default `ZttMemEngine()` still uses the physical address directly, so existing
 path tests remain unchanged.

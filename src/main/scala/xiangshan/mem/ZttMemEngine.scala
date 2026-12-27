@@ -31,7 +31,7 @@ class ZttMemEngine(val enableTranslation: Boolean = false)(implicit p: Parameter
 
 class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
   val io = IO(Flipped(new ZttMemPort))
-  val tlb = if (outer.enableTranslation) Some(IO(new TlbRequestIO())) else None
+  val tlb = if (outer.enableTranslation) Some(IO(new TlbRequestIO(nRespDups = 2))) else None
 
   val (bus, edge) = outer.node.out.head
   val dataBits = bus.a.bits.data.getWidth

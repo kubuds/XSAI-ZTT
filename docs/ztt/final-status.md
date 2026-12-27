@@ -25,12 +25,14 @@ ROB integration described below.
 ## Test evidence
 
 - Standalone Ztt suite: 62/62.
-- XSAI Ztt integration suite: 58 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 59 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
 - `ZttCoreElabTest` constructs `XSCore` DTS bindings inside a `BindingScope`.
+- `ZttTopElabTest` elaborates the full `XSTop` SoC with `ZttConfig` (CHIRRTL
+  target), including `MemBlock` and the Ztt DTLB connection.
 
 ## Performance evidence
 
@@ -62,15 +64,16 @@ ROB integration described below.
   test harness: tests exercise decode, ZttFU, ExeUnit, Backend elaboration and
   the memory path separately.  The remaining integration needs the Ztt FU to be
   driven by the real issue/writeback/ROB path.
-- **Closed full-core run.**  `XSCore`/`XSTile` cannot be elaborated standalone;
-  their Diplomacy graph needs the L2/SoC managers and interrupt sources.  A
-  standalone AME_spike simulator is now built (see
+- **Full-core run.**  `XSCore`/`XSTile` still cannot be elaborated standalone,
+  but the closed `XSTop` SoC now elaborates with `ZttConfig` in
+  `ZttTopElabTest`.  That is elaboration only, not a functional full-core run.
+  A standalone AME_spike simulator is built (see
   `docs/ztt/amespike-simulator.md`), but there is still no compatible
   `riscv64-spike-so` for the XSAI DiffTest `ref_state_t`/v2 ABI.  A legacy-ABI
-  adapter was built experimentally (see `docs/ztt/amespike-simulator.md`), but
-  it has not been shown to be ABI-compatible or to execute through the XSAI
-  reference interface.  The NEMU/Spike shared libraries under `ready-to-run`
-  remain 0-byte placeholders for the full-core harness.
+  adapter was built experimentally, but it has not been shown to be
+  ABI-compatible or to execute through the XSAI reference interface.  The
+  NEMU/Spike shared libraries under `ready-to-run` remain 0-byte placeholders
+  for a functional full-core run.
 - **Final performance.**  Full issue/ROB/cache/TLB latency has not been
   measured; current numbers are FU/ExeUnit/TL-path estimates.
 - **Verification memory.**  `ZttLocalMem` remains a verification-only scratch
