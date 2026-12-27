@@ -30,7 +30,7 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 74 tests, including an
+- The XSAI integration test suite is green at 75 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
   decode test, a full `Backend` elaboration with `ZttCfg` in BJU3, a BJU3
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
@@ -98,8 +98,9 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
   plus TL denied/corrupt responses propagate to Ztt load/store exceptions, and
   the XSAI PMPChecker failure outputs are wired into the engine.  Ztt
   instructions are conservatively ordered by decode-level
-  `waitForward`/`blockBackward` serialization; an end-to-end programmed-PMP
-  test, explicit replay semantics and a functional issue/ROB run remain open.
+  `waitForward`/`blockBackward` serialization.  The real `PMPChecker` denial
+  path is covered by `ZttPmpCheckerTest`; an end-to-end programmed-PMP test,
+  explicit replay semantics and a functional issue/ROB run remain open.
   `ZttLocalMem` remains only for the verification-only local-memory tests.
 - Ztt decode, `ZttFU`, BJU3/ExeUnit, `Backend` and `MemBlock` are integrated.
   Functional issue-queue/ROB execution and a closed full-core SoC run are still
@@ -157,7 +158,7 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 ## Current regression status
 
 The standalone Ztt regression is green at 62 tests and the XSAI Ztt integration
-suite at 74 tests.  The full 16-test `ZttIntegrationTest` class passed in about
+suite at 75 tests.  The full 16-test `ZttIntegrationTest` class passed in about
 55 minutes on the current tree; the remaining integration classes were run
 individually.  The root XSAI mill build also exposes a `ztt` module and
 nested `ztt.test` target that compile the same sources/tests

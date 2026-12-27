@@ -31,7 +31,7 @@ ROB integration described below.
 - Standalone Ztt suite: 62/62 in the last full run.  At the current tree,
   targeted standalone regressions `ZttIssueTest`, `ZttMemTest`,
   `ZttCoreMemTest` and `ZttCoreTest` were rerun and passed.
-- XSAI Ztt integration suite: 74 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 75 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes before the later test
   additions).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
@@ -78,8 +78,8 @@ ROB integration described below.
   are wired into `ZttMemEngine` and its engine-level failure path is tested.
   Ztt misaligned/page/guest-page/access exceptions are declared by `ZttCfg` and
   enter `ExceptionGen` through a dedicated Ztt writeback group; a functional
-  issue/ROB run, explicit replay semantics and an end-to-end PMP/full-core test
-  are still missing.
+  issue/ROB run, explicit replay semantics and an end-to-end programmed-PMP/
+  full-core test are still missing.
 - **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction
   when Ztt instructions execute with `mstatus.MS == 0`; the smoke test passes
   only after enabling `mstatus.MS`.  The XSAI decode stage now rejects Ztt when
