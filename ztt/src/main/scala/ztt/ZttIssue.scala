@@ -37,6 +37,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     val issueBusy = Output(Bool())
     val issueIllegal = Output(Bool())
     val issueUnSet = Output(Bool())
+    val issueMisaligned = Output(Bool())
+    val issueStore = Output(Bool())
 
     val gprWen = Output(Bool())
     val gprAddr = Output(UInt(5.W))
@@ -76,6 +78,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
   val rs2Reg = RegInit(0.U(64.W))
   val illegalReg = RegInit(false.B)
   val unSetReg = RegInit(false.B)
+  val misalignedReg = RegInit(false.B)
+  val storeReg = RegInit(false.B)
   val gprWenReg = RegInit(false.B)
   val gprAddrReg = RegInit(0.U(5.W))
   val gprDataReg = RegInit(0.U(64.W))
@@ -138,6 +142,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     state := Mux(isMem, memState, Mux(isMath, mathState, execState))
     illegalReg := false.B
     unSetReg := false.B
+    misalignedReg := false.B
+    storeReg := false.B
     gprWenReg := false.B
   }
 
@@ -153,6 +159,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
   when(state === memState && core.io.memDone) {
     illegalReg := core.io.memIllegal
     unSetReg := core.io.memUnSet
+    misalignedReg := core.io.memMisaligned
+    storeReg := core.io.memReqWrite
     gprWenReg := false.B
     state := doneState
   }
@@ -173,6 +181,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
   io.issueBusy := state =/= idle
   io.issueIllegal := state === doneState && illegalReg
   io.issueUnSet := state === doneState && unSetReg
+  io.issueMisaligned := state === doneState && misalignedReg
+  io.issueStore := storeReg
   io.gprWen := state === doneState && gprWenReg
   io.gprAddr := gprAddrReg
   io.gprData := gprDataReg

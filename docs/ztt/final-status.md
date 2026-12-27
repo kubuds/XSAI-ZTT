@@ -19,13 +19,14 @@ ROB integration described below.
   tested against a `TLRAM` and a `TLXbar`.
 - The integration tests cover decode, CSR, ownership, type, packed conversion,
   2D matrix multiply, reduction/prefix, gather/scatter/zip, compare, bitwise,
-  FP32 math, broadcast/conversion/zero, all five memory layouts, ExeUnit
-  execution, ZttFU-to-TLRAM and ExeUnit-to-TLRAM roundtrips.
+  FP32 math, broadcast/conversion/zero, all five memory layouts, misaligned
+  Ztt load/store exception propagation, ExeUnit execution, ZttFU-to-TLRAM and
+  ExeUnit-to-TLRAM roundtrips.
 
 ## Test evidence
 
 - Standalone Ztt suite: 62/62.
-- XSAI Ztt integration suite: 62 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 63 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.

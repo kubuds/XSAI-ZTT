@@ -4,7 +4,7 @@ import org.chipsalliance.cde.config.Parameters
 import chisel3._
 import chisel3.util._
 import xiangshan._
-import xiangshan.ExceptionNO.illegalInstr
+import xiangshan.ExceptionNO.{illegalInstr, loadAddrMisaligned, storeAddrMisaligned}
 import xiangshan.backend.fu.{FuConfig, FuncUnit}
 import ztt.{ZttIssue, ZttParams}
 
@@ -52,6 +52,8 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
   val dataReg = RegInit(0.U(64.W))
   val wenReg = RegInit(false.B)
   val illegalReg = RegInit(false.B)
+  val misalignedReg = RegInit(false.B)
+  val storeReg = RegInit(false.B)
 
   io.in.ready := issue.io.issueReady && !doneReg
   issue.io.issueValid := io.in.fire
@@ -64,6 +66,8 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
     dataReg := issue.io.gprData
     wenReg := issue.io.gprWen
     illegalReg := issue.io.issueIllegal
+    misalignedReg := issue.io.issueMisaligned
+    storeReg := issue.io.issueStore
   }
   when(doneReg && io.out.ready) {
     doneReg := false.B
@@ -74,4 +78,11 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
   io.out.bits.ctrl.rfWen.get := wenReg
   io.out.bits.ctrl.exceptionVec.get := 0.U.asTypeOf(io.out.bits.ctrl.exceptionVec.get)
   io.out.bits.ctrl.exceptionVec.get(illegalInstr) := illegalReg
+  when(misalignedReg) {
+    when(storeReg) {
+      io.out.bits.ctrl.exceptionVec.get(storeAddrMisaligned) := true.B
+    }.otherwise {
+      io.out.bits.ctrl.exceptionVec.get(loadAddrMisaligned) := true.B
+    }
+  }
 }
