@@ -30,7 +30,7 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 73 tests, including an
+- The XSAI integration test suite is green at 74 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
   decode test, a full `Backend` elaboration with `ZttCfg` in BJU3, a BJU3
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
@@ -94,12 +94,12 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
   decode override, not a connection to the XSAI CSR unit.
 - `ZttMemEngine` is attached to `MemBlock.uncache_xbar`, and `XSCore` connects
   `backend.io.zttMem` to `memBlock.io.zttMem`.  With translation enabled it
-  uses the dedicated DTLB requestor.  TLB page/access faults and TL
-  denied/corrupt responses propagate to Ztt load/store exceptions, and the
-  XSAI PMPChecker failure outputs are wired into the engine.  An end-to-end
-  programmed-PMP test, guest-page-fault cause selection, ordering, replay and
-  ROB exception propagation remain open.  `ZttLocalMem` remains only for the
-  verification-only local-memory tests.
+  uses the dedicated DTLB requestor.  TLB page, guest-page and access faults
+  plus TL denied/corrupt responses propagate to Ztt load/store exceptions, and
+  the XSAI PMPChecker failure outputs are wired into the engine.  An end-to-end
+  programmed-PMP test, ordering, replay and ROB exception propagation remain
+  open.  `ZttLocalMem` remains only for the verification-only local-memory
+  tests.
 - Ztt decode, `ZttFU`, BJU3/ExeUnit, `Backend` and `MemBlock` are integrated.
   Functional issue-queue/ROB execution and a closed full-core SoC run are still
   missing; Ztt exceptions are routed into `ExceptionGen` via a dedicated
@@ -154,7 +154,7 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 ## Current regression status
 
 The standalone Ztt regression is green at 62 tests and the XSAI Ztt integration
-suite at 73 tests.  The full 16-test `ZttIntegrationTest` class passed in about
+suite at 74 tests.  The full 16-test `ZttIntegrationTest` class passed in about
 55 minutes on the current tree; the remaining integration classes were run
 individually.  The root XSAI mill build also exposes a `ztt` module and
 nested `ztt.test` target that compile the same sources/tests
@@ -173,9 +173,8 @@ round-trip test passes, but a full-core Spike-vs-RTL run has not been done.
 dedicated DTLB requestor when `HasZtt` is set.  The load TLB width, PTW load
 filter and the getGpa/PMP requestor offsets account for the extra requestor.
 `ZttConfig` no longer requires the prefetcher to be disabled.  The dedicated
-port is connected to `ZttMemEngine`.  The engine turns TLB page/access faults
-and TL denied/corrupt responses into page/access-fault outputs; these are
-propagated through `ZttIssue`/`ZttFU` to the load/store exception vector.
+port is connected to `ZttMemEngine`.  The engine turns TLB page, guest-page and
+access faults and TL denied/corrupt responses into corresponding outputs; these
+are propagated through `ZttIssue`/`ZttFU` to the load/store exception vector.
 The XSAI PMPChecker failure response is wired into `ZttMemEngine`; an
-end-to-end programmed-PMP test and guest-page-fault cause selection are still
-not handled.
+end-to-end programmed-PMP test is still not handled.

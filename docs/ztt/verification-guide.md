@@ -32,7 +32,7 @@ toc-title: "目录"
 |---|---|
 | v0.6 指令编码 | 138/138 条进入 XSAI decode |
 | 独立 Ztt 测试 | 最近一次完整运行 62/62；当前工作树重新运行了受影响模块 |
-| XSAI Ztt 集成测试 | 共 73 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
+| XSAI Ztt 集成测试 | 共 74 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
 | 完整 `XSTop` SoC elaboration | 通过（CHIRRTL 目标；Ztt、无 Ztt 和 Difftest 配置） |
 | `Backend` elaboration | 通过 |
 | AME_spike 独立模拟器 | 构建成功，11 个单元测试程序退出码 0，最小 Ztt 程序通过 |
@@ -173,8 +173,9 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly $classes
   `XSTopNoZttElabTest`、`ZttDifftestTopElabTest`、`ZttRobExceptionTest` 等。
   `XSTopNoZttElabTest` 是不启用 Ztt 的完整 SoC elaboration 回归，
   `ZttDifftestTopElabTest` 验证打开 Difftest 的完整 SoC elaboration。
-  `ZttMemEngineTlbTest` 还检查 TLB page/access fault 输出和注入的 PMP 失败，
-  `ZttExeUnitMemPortTest` 检查 page fault 到达 ExeUnit exception vector，
+  `ZttMemEngineTlbTest` 还检查 TLB page/guest-page/access fault 输出和注入的
+  PMP 失败，`ZttExeUnitMemPortTest` 检查 page/guest-page fault 到达 ExeUnit
+  exception vector，
   `ZttRobExceptionTest` 检查 Ztt page fault 通过 `ExceptionGen` writeback
   group 到达 ROB 异常输出。
 
@@ -359,11 +360,10 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest
 
 当前原型尚未完成下列生产级能力，因此验证时不应把这些项目当作已通过：
 
-1. **虚拟内存异常语义**：已支持可选 TLB 翻译、TLB page/access fault 以及
-   TL denied/corrupt 到 Ztt load/store exception vector 的传播；XSAI
-   PMPChecker 的失败响应已接入 `ZttMemEngine` 并通过引擎级注入测试，但
-   仍缺完整 PMP CSR 编程/full-core 端到端验证和 guest page fault 的独立
-   cause 选择。
+1. **虚拟内存异常语义**：已支持可选 TLB 翻译、TLB page/guest-page/access
+   fault 以及 TL denied/corrupt 到 Ztt load/store exception vector 的传播；
+   XSAI PMPChecker 的失败响应已接入 `ZttMemEngine` 并通过引擎级注入测试，
+   但仍缺完整 PMP CSR 编程/full-core 端到端验证。
 2. **DTLB 与异常语义**：已分配专用 Ztt DTLB requestor，并调整了加载 TLB、
    PTW filter、getGpa 和 PMP 端口偏移；`ZttConfig` 不再要求关闭 prefetcher。
    仍缺功能级全核访存回归和 PMP/PMA 端到端验证。

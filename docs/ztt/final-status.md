@@ -28,7 +28,7 @@ ROB integration described below.
 - Standalone Ztt suite: 62/62 in the last full run.  At the current tree,
   targeted standalone regressions `ZttIssueTest`, `ZttMemTest`,
   `ZttCoreMemTest` and `ZttCoreTest` were rerun and passed.
-- XSAI Ztt integration suite: 73 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 74 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes before the later test
   additions).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
@@ -37,9 +37,10 @@ ROB integration described below.
 - `ZttCoreElabTest` constructs `XSCore` DTS bindings inside a `BindingScope`.
 - `ZttTopElabTest` elaborates the full `XSTop` SoC with `ZttConfig` (CHIRRTL
   target), including `MemBlock` and the dedicated Ztt DTLB connection.
-- `ZttMemEngineTlbTest` checks translated read/write plus TLB page/access fault
-  outputs and an injected PMP failure; `ZttExeUnitMemPortTest` checks that a
-  load page fault reaches the ExeUnit exception vector.
+- `ZttMemEngineTlbTest` checks translated read/write plus TLB page, access and
+  guest-page fault outputs and an injected PMP failure; `ZttExeUnitMemPortTest`
+  checks that load page and guest-page faults reach the ExeUnit exception
+  vector.
 - `XSTopNoZttElabTest` elaborates the full `XSTop` with `HasZtt` disabled to
   guard the non-Ztt DTLB width changes.
 - `ZttRobExceptionTest` drives `ExceptionGen` with a Ztt page-fault writeback
@@ -68,13 +69,13 @@ ROB integration described below.
   stream-prefetch port; the load TLB, PTW filter and getGpa/PMP requestor
   offsets were widened.  The dedicated path is covered by full `XSTop`
   elaboration with Ztt enabled and disabled, but not by a functional full-core
-  memory run.  The engine and ExeUnit now propagate TLB page/access faults and
-  TL denied/corrupt responses.  The XSAI PMPChecker failure outputs are wired
-  into `ZttMemEngine` and its engine-level failure path is tested.  Ztt
-  misaligned/page/access exceptions are now declared by `ZttCfg` and enter
-  `ExceptionGen` through a dedicated Ztt writeback group; a functional
-  issue/ROB run, ordering/replay/ROB cancellation, end-to-end PMP/full-core test
-  and guest-page-fault cause selection are still missing.
+  memory run.  The engine and ExeUnit now propagate TLB page/guest-page/access
+  faults and TL denied/corrupt responses.  The XSAI PMPChecker failure outputs
+  are wired into `ZttMemEngine` and its engine-level failure path is tested.
+  Ztt misaligned/page/guest-page/access exceptions are declared by `ZttCfg` and
+  enter `ExceptionGen` through a dedicated Ztt writeback group; a functional
+  issue/ROB run, ordering/replay/ROB cancellation and an end-to-end
+  PMP/full-core test are still missing.
 - **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction
   when Ztt instructions execute with `mstatus.MS == 0`; the smoke test passes
   only after enabling `mstatus.MS`.  The XSAI decode stage now rejects Ztt when

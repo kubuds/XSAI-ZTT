@@ -119,8 +119,8 @@ of the full `XSTop` SoC for both Ztt and no-Ztt configurations.  The engine
 reports TLB page/access faults and TL denied/corrupt responses; `ZttMem` aborts
 and `ZttFU` sets the corresponding load/store exception.  The XSAI PMPChecker
 failure response is wired into the engine; end-to-end PMP/PMA verification,
-guest-page-fault cause selection, ordering, replay and ROB semantics are not
-handled yet, and no full-core functional memory test has been run.  The
+ordering, replay and ROB semantics are not handled yet, and no full-core
+functional memory test has been run.  The
 default `ZttMemEngine()` still uses the physical address directly, so existing
 path tests remain unchanged.
 
