@@ -363,7 +363,7 @@ DiffTest ABI 的参考模型运行。</p>
 </tr>
 <tr class="odd">
 <td>XSAI Ztt 集成测试</td>
-<td>共 77 项；完整 16 项 <code>ZttIntegrationTest</code>
+<td>共 78 项；完整 16 项 <code>ZttIntegrationTest</code>
 曾通过；后续新增用例逐项运行</td>
 </tr>
 <tr class="even">
@@ -509,9 +509,9 @@ locked M-mode no-permission 拒绝，<code>ZttPmpEngineTest</code>
 access fault，<code>ZttPmpCsrTest</code> 检查通过 distributed CSR 编程的
 <code>pmpcfg0</code>/<code>pmpaddr0</code>
 能拒绝访问，<code>ZttExeUnitMemPortTest</code> 检查 page/guest-page
-fault 到达 ExeUnit exception vector， <code>ZttRobExceptionTest</code>
-检查 Ztt page fault 通过 <code>ExceptionGen</code> writeback group 到达
-ROB 异常输出。</li>
+fault 和 store access fault 到达 ExeUnit exception vector，
+<code>ZttRobExceptionTest</code> 检查 Ztt page fault 通过
+<code>ExceptionGen</code> writeback group 到达 ROB 异常输出。</li>
 </ul>
 <h2 id="测试执行后端">5.3 测试执行后端</h2>
 <ul>
