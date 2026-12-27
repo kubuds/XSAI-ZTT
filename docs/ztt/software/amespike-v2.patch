@@ -103,7 +103,7 @@
    }
    if (!on_demand || vstate.vxrm->read() != ctx->vxrm) {
      vstate.vxrm->write_raw(ctx->vxrm);
-@@ -339,6 +353,163 @@
+@@ -339,6 +353,168 @@
      state->csrmap[CSR_TINFO]->write(ctx->tinfo);
    }
  #endif // CONFIG_DIFF_SDTRIG
@@ -252,6 +252,11 @@
 +  trigger_shadow_tinfo = ctx->triggercsr.tinfo;
 +  trigger_shadow_valid = true;
 +  set_regs(&old, on_demand);
++  // set_regs() writes sstatus after mstatus; Spike's sstatus write clears the
++  // Ztt mstatus.MS field. Restore the complete mstatus value after that path.
++  if (!on_demand || state->mstatus->read() != ctx->csr.mstatus) {
++    state->mstatus->write(ctx->csr.mstatus);
++  }
 +}
 +
 +size_t DifftestRef::get_ame_replay_state_size() const {
@@ -267,7 +272,7 @@
  }
  
  void DifftestRef::memcpy_from_dut(reg_t dest, void* src, size_t n) {
-@@ -572,11 +743,19 @@
+@@ -572,11 +748,19 @@
    }
  }
  
@@ -291,7 +296,7 @@
    }
  }
  
-@@ -609,6 +788,21 @@
+@@ -609,6 +793,21 @@
  }
  
  void difftest_init(int port) {

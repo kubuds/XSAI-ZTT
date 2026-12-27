@@ -61,8 +61,9 @@ ROB integration described below.
   `ZttDifftestConfig` and Difftest interfaces enabled.
 - The AME_spike v2 ABI test (`docs/ztt/software/ame-spike-v2-abi-test.cpp`)
   loads the adapter library, calls `difftest_init_v2(1400)`, round-trips
-  GPR/FPR/VRF/PC/CSR/FCSR and trigger state, and checks the optional AME replay
-  state save/restore round-trip with zero errors.
+  GPR/FPR/VRF/PC/CSR/FCSR and trigger state, checks the optional AME replay
+  state save/restore round-trip, and executes one `ame.acquire` through
+  `difftest_memcpy`/`difftest_exec` with PC/state-change checks; all pass.
 
 ## Performance evidence
 

@@ -17,6 +17,8 @@ int main(int argc, char **argv) {
   auto replay_size_fn = (size_t (*)())dlsym(h, "difftest_ame_replay_state_size");
   auto replay_save_fn = (void (*)(void *))dlsym(h, "save_ame_replay_state");
   auto replay_restore_fn = (void (*)(const void *))dlsym(h, "restore_ame_replay_state");
+  auto memcpy_fn = (void (*)(uint64_t, void *, size_t, bool))dlsym(h, "difftest_memcpy");
+  auto exec_fn = (void (*)(uint64_t))dlsym(h, "difftest_exec");
   if (!init_v2 || !regcpy) { std::fprintf(stderr, "missing v2 symbols\n"); return 3; }
   std::printf("calling init_v2(%zu)\n", sizeof(ref_state_t)); std::fflush(stdout);
   init_v2(sizeof(ref_state_t));
@@ -82,6 +84,35 @@ int main(int argc, char **argv) {
     if (replay_a != replay_b) {
       std::fprintf(stderr, "AME replay state round-trip mismatch\n");
       errors++;
+    }
+
+    if (memcpy_fn && exec_fn) {
+      const uint64_t code_addr = 0x80000000ULL;
+      uint32_t ame_acquire_x1 = 0xa49000abU; // ame.acquire rd=x1
+      memcpy_fn(code_addr, &ame_acquire_x1, sizeof(ame_acquire_x1), true);
+      ref_state_t run{};
+      run.pc = code_addr;
+      run.csr.privilegeMode = 3;
+      // Keep FS/VS enabled so set_regs_v2's FP/vector CSR writes are legal.
+      run.csr.mstatus = 0x6600ULL | (1ULL << 25); // mstatus.MS = Initial
+      run.csr.sstatus = 0x6600ULL;
+      regcpy(&run, true, false);
+      std::vector<uint8_t> before(replay_size);
+      replay_save_fn(before.data());
+      exec_fn(1);
+      ref_state_t after{};
+      regcpy(&after, false, false);
+      if (after.pc != code_addr + 4) {
+        std::fprintf(stderr, "Ztt exec PC mismatch: got=%#lx exp=%#lx\n", after.pc, code_addr + 4);
+        errors++;
+      }
+      std::vector<uint8_t> after_replay(replay_size);
+      replay_save_fn(after_replay.data());
+      if (before == after_replay) {
+        std::fprintf(stderr, "Ztt state did not change after ame.acquire\n");
+        errors++;
+      }
+      std::printf("Ztt exec: ame.acquire advanced PC and changed Ztt state\n");
     }
   }
   if (close_fn) close_fn();

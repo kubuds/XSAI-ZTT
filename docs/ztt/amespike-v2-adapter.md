@@ -78,7 +78,9 @@ make -C difftest CPU=XIANGSHAN CXX=g++ CC=gcc -j8
 
 ABI 测试使用 XSAI 生成的 `refproxy.h`/`difftest-state.h` 布局加载该
 共享库，执行 `difftest_init_v2(1400)`，检查 GPR/FPR/VRF/PC/CSR/FCSR/向量 CSR/
-trigger 状态往返，并在导出可选 AME replay 状态接口时做一次保存/恢复往返：
+trigger 状态往返，并在导出可选 AME replay 状态接口时做一次保存/恢复往返；
+随后通过 `difftest_memcpy`/`difftest_exec` 执行一条 `ame.acquire`，检查 PC
+推进和 Ztt 状态变化：
 
 ```bash
 cd "$XSAI"
@@ -98,12 +100,16 @@ g++ -std=c++17 \
 ```text
 sizeof(ref_state_t)=1400
 ame_replay_state_size=3232
+Ztt exec: ame.acquire advanced PC and changed Ztt state
 v2 ABI round-trip errors=0
 ```
 
 测试会检查输出中 `mstatus`/`sstatus` 被 Spike 归一化的固定位只比较
 `FS`/`VS` 位。适配层为 `tselect`/`tdata1`/`tinfo` 保存 v2 影子状态，
 因此三者现在均完成严格往返检查；但 AME_spike 仍不执行 Sdtrig 触发行为。
+`set_regs_v2` 在调用 `set_regs` 后重新写回完整 `mstatus`，因为 Spike 的
+`sstatus` 写入会清除 `mstatus.MS`；否则 v2 ABI 加载的 MS=Initial 会在首次
+Ztt 指令时被视为非法。
 `tselect`、GPR/FPR/VRF、PC、`mepc`、`mcause`、`fcsr`、向量 CSR 和 trigger
 状态均完成往返。
 
@@ -128,7 +134,8 @@ ABI 测试验证了符号存在和保存/恢复往返，但尚未在真实 XSAI 
 - AME_spike 不支持 Sdtrig 执行；v2 适配层现在保存/恢复
   `tselect`/`tdata1`/`tinfo` 影子状态用于 ABI 同步，但调试触发行为本身
   仍未实现；
-- 本次只验证了 `init_v2`、`regcpy` 和可选 replay 状态 ABI，尚未在真实
-  XSAI 启动流程中验证 `difftest_exec`、内存加载和异常交互。
+- 本次验证了 `init_v2`、`regcpy`、可选 replay 状态 ABI，以及单条 Ztt
+  `ame.acquire` 的 `difftest_memcpy`/`difftest_exec` 执行；尚未在真实 XSAI
+  启动流程中验证多核启动、内存加载和异常交互。
 
 在这些项目完成前，不能将本适配层描述为“已完成 XSAI 全核 DiffTest”。
