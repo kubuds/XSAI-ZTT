@@ -30,7 +30,7 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 60 tests, including an
+- The XSAI integration test suite is green at 61 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
   decode test, a full `Backend` elaboration with `ZttCfg` in BJU3, a BJU3
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
@@ -147,7 +147,7 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 ## Current regression status
 
 The standalone Ztt regression is green at 62 tests and the XSAI Ztt integration
-suite at 60 tests.  The full 16-test `ZttIntegrationTest` class passed in about
+suite at 61 tests.  The full 16-test `ZttIntegrationTest` class passed in about
 55 minutes on the current tree; the remaining integration classes were run
 individually.  The root XSAI mill build also exposes a `ztt` module and
 nested `ztt.test` target that compile the same sources/tests
