@@ -12,6 +12,8 @@ ROB integration described below.
   `waitForward` and `blockBackward`, so they dispatch only when the ROB is empty
   and block younger dispatch until retirement.  This conservatively serializes
   Ztt ordering and avoids speculative Ztt-state rollback, at a throughput cost.
+  Rename preserves both flags for Ztt CSR-read-shaped instructions instead of
+  clearing them through the generic read-only-CSRR optimization.
 - `ZttFU` wraps the `ZttIssue`/`ZttCore` implementation and is installed in BJU3
   when `HasZtt` is set.  The full XSAI Backend elaborates with this FU.
 - Ownership, descriptors, `amestatus.UN`, the seven Ztt CSRs, capability CSR

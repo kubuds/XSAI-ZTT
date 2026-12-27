@@ -336,8 +336,13 @@ class Rename(implicit p: Parameters) extends XSModule with HasCircularQueuePtrHe
      *
      * Signal "isCsrr" contains not only "CSRR", but also other CSR instructions that do not require writing to CSR.
      */
-    uops(i).waitForward := io.in(i).bits.waitForward && !isNotWaitForwardCsrr(i)
-    uops(i).blockBackward := io.in(i).bits.blockBackward && !isNotBlockBackwardCsrr(i)
+    // Ztt instructions have internal state and are decoded as serializing
+    // operations; do not let the CSR-read optimization drop those flags.
+    val isZtt = FuTypeOrR(uops(i).fuType, FuType.ztt)
+    uops(i).waitForward := io.in(i).bits.waitForward &&
+      (!isNotWaitForwardCsrr(i) || isZtt)
+    uops(i).blockBackward := io.in(i).bits.blockBackward &&
+      (!isNotBlockBackwardCsrr(i) || isZtt)
 
     // update cf according to ssit result
     uops(i).storeSetHit := io.ssit(i).valid
