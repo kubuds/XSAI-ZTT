@@ -302,8 +302,9 @@ $TOOLS/amespike-install/bin/spike \
 AME_spike 的本地基础适配层已支持 XSAI 的 `ref_state_t` /
 `difftest_init_v2` ABI，`ref_state_t` 大小为 1400 字节；ABI 往返测试通过。
 详细布局、构建和测试命令见 [amespike-v2-adapter.md](amespike-v2-adapter.md)。
-但 XSAI 全核仿真、真实启动/加载、`difftest_exec` 路径和 AME replay 接口
-尚未完成，因此仍不能把当前适配层描述为已完成全核 DiffTest。
+可选 AME replay 状态接口已实现完整 Ztt state 保存/恢复，并完成 ABI 往返
+检查；但 XSAI 全核仿真、真实启动/加载、`difftest_exec` 路径和真实 replay
+流程尚未完成，因此仍不能把当前适配层描述为已完成全核 DiffTest。
 
 # 8. 性能测量复现
 
@@ -381,7 +382,9 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest
    或全核性能测量。
 6. **DiffTest 参考模型**：AME_spike 已实现基础 v2 ABI 适配层并通过
    ABI 往返测试，但尚未完成全核启动/加载和真实 Spike-vs-RTL Difftest；
-   AME replay、矩阵/M/Acc 状态仍未完成；trigger CSR 状态已由 v2 适配层影子保存，但 Sdtrig 执行尚未支持。
+   可选 AME replay 状态接口已实现完整 Ztt state 保存/恢复，但尚未在真实
+   XSAI replay 流程中验证；trigger CSR 状态已由 v2 适配层影子保存，但
+   Sdtrig 执行尚未支持。
 7. **mstatus.MS 全路径**：decode 拒绝和 `MstatusModule` 的
    Initial→Dirty 测试已经完成，但真实 Rename→ROB→CSR 全流程的行为测试
    仍缺少。

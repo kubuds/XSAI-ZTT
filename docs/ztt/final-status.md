@@ -51,8 +51,9 @@ ROB integration described below.
 - `ZttDifftestTopElabTest` elaborates the full `XSTop` with
   `ZttDifftestConfig` and Difftest interfaces enabled.
 - The AME_spike v2 ABI test (`docs/ztt/software/ame-spike-v2-abi-test.cpp`)
-  loads the adapter library, calls `difftest_init_v2(1400)`, and round-trips
-  GPR/FPR/VRF/PC/CSR/FCSR state with zero errors.
+  loads the adapter library, calls `difftest_init_v2(1400)`, round-trips
+  GPR/FPR/VRF/PC/CSR/FCSR and trigger state, and checks the optional AME replay
+  state save/restore round-trip with zero errors.
 
 ## Performance evidence
 
@@ -103,8 +104,10 @@ ROB integration described below.
   reached only 64 object files before being terminated by the environment (the
   local build also lacks sqlite3 headers, so ChiselDB was disabled).  Therefore
   `build/emu`, boot/load, and actual Spike-vs-RTL Difftest execution are still
-  missing.  AME matrix/M/Acc replay and Sdtrig execution are also still missing;
-  the v2 adapter now preserves trigger CSR state in a shadow for ABI sync.
+  missing.  The optional `ref_ame_replay_state_*` interface now saves/restores
+  the full Ztt state unit, but an actual XSAI replay run and Sdtrig execution
+  are still missing; the v2 adapter preserves trigger CSR state in a shadow for
+  ABI sync.
 - **Final performance.**  Full issue/ROB/cache/TLB latency has not been
   measured; current numbers are FU/ExeUnit/TL-path estimates.
 - **Verification memory.**  `ZttLocalMem` remains a verification-only scratch

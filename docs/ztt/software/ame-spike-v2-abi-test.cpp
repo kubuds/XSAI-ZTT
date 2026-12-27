@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+#include <vector>
 
 int main(int argc, char **argv) {
   const char *so = argc > 1 ? argv[1] : "/home/w/Documents/deepseek-harness/default-workspace/xiangshan-ame/sources/AME_spike/difftest/build/riscv64-spike-so";
@@ -13,6 +14,9 @@ int main(int argc, char **argv) {
   auto init_v2 = (void (*)(unsigned))dlsym(h, "difftest_init_v2");
   auto regcpy = (void (*)(void *, bool, bool))dlsym(h, "difftest_regcpy");
   auto close_fn = (void (*)())dlsym(h, "difftest_close");
+  auto replay_size_fn = (size_t (*)())dlsym(h, "difftest_ame_replay_state_size");
+  auto replay_save_fn = (void (*)(void *))dlsym(h, "save_ame_replay_state");
+  auto replay_restore_fn = (void (*)(const void *))dlsym(h, "restore_ame_replay_state");
   if (!init_v2 || !regcpy) { std::fprintf(stderr, "missing v2 symbols\n"); return 3; }
   std::printf("calling init_v2(%zu)\n", sizeof(ref_state_t)); std::fflush(stdout);
   init_v2(sizeof(ref_state_t));
@@ -68,6 +72,18 @@ int main(int argc, char **argv) {
   check("tselect", out.triggercsr.tselect, in.triggercsr.tselect);
   check("tdata1", out.triggercsr.tdata1, in.triggercsr.tdata1);
   check("tinfo", out.triggercsr.tinfo, in.triggercsr.tinfo);
+  if (replay_size_fn && replay_save_fn && replay_restore_fn) {
+    const size_t replay_size = replay_size_fn();
+    std::printf("ame_replay_state_size=%zu\n", replay_size);
+    std::vector<uint8_t> replay_a(replay_size), replay_b(replay_size);
+    replay_save_fn(replay_a.data());
+    replay_restore_fn(replay_a.data());
+    replay_save_fn(replay_b.data());
+    if (replay_a != replay_b) {
+      std::fprintf(stderr, "AME replay state round-trip mismatch\n");
+      errors++;
+    }
+  }
   if (close_fn) close_fn();
   dlclose(h);
   std::printf("v2 ABI round-trip errors=%d\n", errors);

@@ -39,7 +39,7 @@
 ## 仍需完成
 
 - XSAI 全核仿真器构建、启动、负载加载和实际 Spike-vs-RTL Difftest 运行；
-- `ref_ame_replay_state_*` / AME 矩阵状态比较；
+- 可选 `ref_ame_replay_state_*` 已实现完整 Ztt state 快照，但尚未在真实 XSAI replay 流程中验证；
 - AME_spike 不支持 Sdtrig 执行；v2 适配层用影子状态保存/恢复 trigger CSR，但触发执行行为仍未实现；
 - 真实启动流程中的 `difftest_exec`、内存加载和异常交互验证。
 

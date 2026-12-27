@@ -77,8 +77,8 @@ make -C difftest CPU=XIANGSHAN CXX=g++ CC=gcc -j8
 `difftest/build/riscv64-spike-so`。
 
 ABI 测试使用 XSAI 生成的 `refproxy.h`/`difftest-state.h` 布局加载该
-共享库，执行 `difftest_init_v2(1400)` 并做 GPR/FPR/VRF/PC/CSR/FCSR/
-向量 CSR/trigger 状态往返检查：
+共享库，执行 `difftest_init_v2(1400)`，检查 GPR/FPR/VRF/PC/CSR/FCSR/向量 CSR/
+trigger 状态往返，并在导出可选 AME replay 状态接口时做一次保存/恢复往返：
 
 ```bash
 cd "$XSAI"
@@ -97,6 +97,7 @@ g++ -std=c++17 \
 
 ```text
 sizeof(ref_state_t)=1400
+ame_replay_state_size=3232
 v2 ABI round-trip errors=0
 ```
 
@@ -106,15 +107,28 @@ v2 ABI round-trip errors=0
 `tselect`、GPR/FPR/VRF、PC、`mepc`、`mcause`、`fcsr`、向量 CSR 和 trigger
 状态均完成往返。
 
+## AME replay 状态接口
+
+适配层实现了 XSAI `refproxy` 可选加载的三个符号：
+
+- `difftest_ame_replay_state_size`；
+- `save_ame_replay_state`；
+- `restore_ame_replay_state`。
+
+状态内容是 AME_spike 的完整 `processor_t::ZTU`（M/Acc 寄存器、datatype、
+`amestatus`/AMES 权限、`amefflags`/`amexsat` 和 ownership），当前构建
+`sizeof(ztt_unit_t)=3232`。该接口用于 XSAI replay 快照保存/恢复；本次
+ABI 测试验证了符号存在和保存/恢复往返，但尚未在真实 XSAI 全核 replay
+流程中触发。
+
 ## 仍未完成
 
 - 尚未完成 XSAI 全核仿真器的构建、启动、负载加载和 Spike-vs-RTL
   Difftest 运行；
-- 尚未实现 AME 矩阵/M/Acc 的 `ref_ame_replay_state_*` 可选接口；
 - AME_spike 不支持 Sdtrig 执行；v2 适配层现在保存/恢复
   `tselect`/`tdata1`/`tinfo` 影子状态用于 ABI 同步，但调试触发行为本身
   仍未实现；
-- 本次只验证了 `init_v2` 和 `regcpy` ABI，尚未在真实 XSAI 启动流程中
-  验证 `difftest_exec`、内存加载和异常交互。
+- 本次只验证了 `init_v2`、`regcpy` 和可选 replay 状态 ABI，尚未在真实
+  XSAI 启动流程中验证 `difftest_exec`、内存加载和异常交互。
 
 在这些项目完成前，不能将本适配层描述为“已完成 XSAI 全核 DiffTest”。
