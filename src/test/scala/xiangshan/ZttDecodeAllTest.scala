@@ -24,6 +24,8 @@ class ZttDecodeAllTest extends AnyFlatSpec with ChiselScalatestTester {
         dut.io.deq.decodedInst.fuType.expect(FuType.ztt.ohid.U)
         dut.io.deq.decodedInst.selImm.expect(SelImm.IMM_ZTT)
         dut.io.deq.decodedInst.imm.expect(e.value.U)
+        dut.io.deq.decodedInst.waitForward.expect(true.B)
+        dut.io.deq.decodedInst.blockBackward.expect(true.B)
       }
     }
   }

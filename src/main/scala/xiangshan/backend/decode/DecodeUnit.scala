@@ -1315,6 +1315,15 @@ class DecodeUnit(implicit p: Parameters) extends XSModule with DecodeUnitConstan
     decodedInst.srcType(4) := SrcType.no
   }
 
+  if (HasZtt) {
+    // Ztt has internal architectural state that the ROB cannot roll back.
+    // Serialize Ztt instructions with respect to older and younger work.
+    when (FuType.FuTypeOrR(decodedInst.fuType, FuType.ztt)) {
+      decodedInst.waitForward := true.B
+      decodedInst.blockBackward := true.B
+    }
+  }
+
   io.deq.decodedInst := decodedInst
   io.deq.decodedInst.rfWen := (decodedInst.ldest =/= 0.U) && decodedInst.rfWen
   io.deq.decodedInst.fuType := Mux1H(Seq(
