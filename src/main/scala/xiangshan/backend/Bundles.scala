@@ -246,7 +246,7 @@ object Bundles {
     val instrSize       = UInt(log2Ceil(RenameWidth + 1).W)
     val dirtyFs         = Bool()
     val dirtyVs         = Bool()
-    val dirtyMs         = OptionWrapper(HasMatrixExtension, Bool())
+    val dirtyMs         = OptionWrapper(HasMatrixExtension || HasZtt, Bool())
     val traceBlockInPipe = new TracePipe(IretireWidthInPipe)
 
     val eliminatedMove  = Bool()

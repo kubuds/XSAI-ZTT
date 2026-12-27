@@ -56,7 +56,7 @@ object RobBundles extends HasCircularQueuePtrHelper {
     val rfWen = Bool()
     val wflags = Bool()
     val dirtyVs = Bool()
-    val dirtyMs = OptionWrapper(HasMatrixExtension, Bool())
+    val dirtyMs = OptionWrapper(HasMatrixExtension || HasZtt, Bool())
     val commitType = CommitType()
     val ftqIdx = new FtqPtr
     val ftqOffset = UInt(log2Up(PredictWidth).W)
@@ -137,7 +137,7 @@ object RobBundles extends HasCircularQueuePtrHelper {
     // debug_end
     val dirtyFs = Bool()
     val dirtyVs = Bool()
-    val dirtyMs = OptionWrapper(HasMatrixExtension, Bool())
+    val dirtyMs = OptionWrapper(HasMatrixExtension || HasZtt, Bool())
   }
 
   def connectEnq(robEntry: RobEntryBundle, robEnq: DynInst): Unit = {

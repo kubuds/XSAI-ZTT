@@ -68,9 +68,11 @@ decodes and executes the v0.6 Ztt instructions for this sequence.
 When `mstatus.MS` is not enabled, AME_spike raises `trap_illegal_instruction`
 on `ame.acquire`.  The smoke program passes only after setting `mstatus.MS`.
 The XSAI decode stage now rejects Ztt instructions through the CSR-provided
-`msIsOff` signal (tested in `ZttDecodeAllTest`).  The clean/dirty transitions
-of `mstatus.MS` on Ztt state changes are still not modeled; that remains a
-privilege/CSR compliance gap.
+`msIsOff` signal (tested in `ZttDecodeAllTest`).  A conservative dirty path for
+`mstatus.MS` is also enabled: the ROB `dirtyMs` field exists under `HasZtt`, and
+`MstatusModule` marks `mstatus.MS` Dirty when a `FuType.ztt` instruction
+commits.  This has only been checked through Backend elaboration, not a direct
+behavioral test.
 
 ## Remaining full-core simulator blocker
 

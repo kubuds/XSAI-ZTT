@@ -430,6 +430,7 @@ class Rename(implicit p: Parameters) extends XSModule with HasCircularQueuePtrHe
         // matrix store doesn't dirty matrix state
         FuTypeOrR(in.bits.fuType, FuType.mma) ||
         FuTypeOrR(in.bits.fuType, FuType.marith) ||
+        FuTypeOrR(in.bits.fuType, FuType.ztt) ||
         (FuTypeOrR(in.bits.fuType, FuType.mls) && MldstOpType.isLoad(in.bits.fuOpType))
         ).reverse)
     ).orR)
