@@ -43,13 +43,15 @@ ROB integration described below.
 
 ## Remaining/blocking work
 
-- **Virtual memory and ordering.**  `ZttMemEngine` now has an optional
+- **Virtual memory and ordering.**  `ZttMemEngine` has an optional
   `TlbRequestIO` and a translation state machine; a test maps a virtual address
-  through a stub TLB to a physical `TLRAM` address.  It still needs a Ztt
-  requestor in MemBlock's DTLB, PMP/PMA checking, access-fault/exception
-  propagation, load/store ordering, replay and ROB cancellation.  The DTLB
-  requestor count and its PTW/PMP/replace plumbing are fixed in MemBlock and
-  require a cross-cutting change.
+  through a stub TLB to a physical `TLRAM` address.  MemBlock now connects that
+  port to the stream-prefetch DTLB requestor when the prefetcher is disabled
+  (the `ZttConfig` case); prefetcher-enabled configurations are rejected.  A
+  dedicated Ztt DTLB requestor, PMP/PMA checking, access-fault/exception
+  propagation, load/store ordering, replay and ROB cancellation are still
+  missing, and the new connection has only been checked by compilation and
+  XSCore construction, not a functional full-core memory run.
 - **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction
   when Ztt instructions execute with `mstatus.MS == 0`; the smoke test passes
   only after enabling `mstatus.MS`.  The XSAI decode stage now rejects Ztt when

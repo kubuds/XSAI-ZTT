@@ -270,7 +270,11 @@ class MemBlockInlined()(implicit p: Parameters) extends LazyModule
 
   val dcache = LazyModule(new DCacheWrapper())
   val uncache = LazyModule(new Uncache())
-  val zttMemEngine = LazyModule(new ZttMemEngine())
+  if (HasZtt) {
+    require(coreParams.prefetcher.isEmpty,
+      "ZttMemEngine TLB currently reuses the stream-prefetch DTLB requestor; the prefetcher must be disabled")
+  }
+  val zttMemEngine = LazyModule(new ZttMemEngine(enableTranslation = coreParams.prefetcher.isEmpty))
   val uncache_port = TLTempNode()
   val uncache_xbar = TLXbar()
   val ptw = LazyModule(new L2TLBWrapper())
@@ -1286,9 +1290,14 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
       dtlb_reqs(StreamDTLBPortIndex) <> pf.io.tlb_req
       pf.io.pmp_resp := pmp_check(StreamDTLBPortIndex).resp
     case None =>
+      if (outer.zttMemEngine.enableTranslation) {
+        // The stream-prefetch requestor is free when the prefetcher is disabled.
+        dtlb_reqs(StreamDTLBPortIndex) <> zttMemEngine.tlb.get
+      } else {
         dtlb_reqs(StreamDTLBPortIndex) := DontCare
         dtlb_reqs(StreamDTLBPortIndex).req.valid := false.B
         dtlb_reqs(StreamDTLBPortIndex).resp.ready := true.B
+      }
   }
   dtlb_reqs(L2toL1DLBPortIndex) <> io.l2_tlb_req
   dtlb_reqs(L2toL1DLBPortIndex).resp.ready := true.B

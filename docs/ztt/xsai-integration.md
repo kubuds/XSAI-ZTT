@@ -156,3 +156,11 @@ nested `ztt.test` target that compile the same sources/tests
 integration tests.  Full `XSCore`/SoC elaboration is not possible in a unit
 test because the graph needs the L2/SoC managers and interrupt sources, and
 there is no functional issue/ROB harness.
+
+## Ztt memory TLB connection
+
+`ZttMemEngine` has an optional `TlbRequestIO`; MemBlock uses it when
+`HasZtt` and the prefetcher is disabled, reusing the stream-prefetch DTLB
+requestor.  `ZttConfig` has `prefetcher = None`, so it takes this path.
+Prefetcher-enabled Ztt configurations currently fail elaboration with a
+`require`.  PMP/PMA and access-fault semantics are not handled yet.

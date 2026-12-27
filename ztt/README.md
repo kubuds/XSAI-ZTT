@@ -9,7 +9,7 @@ remain open; `ZttLocalMem` is a verification-only stand-in.
 Current integration status and test commands are summarized in
 `docs/ztt/xsai-integration.md`.  The XSAI integration test suite has 58 tests:
 138-encoding decode, the 42-entry CSR window, FU/ExeUnit execution, a 2D GEMM,
-reductions and prefix, packed-type conversion, gather/scatter/zip/compare/bitwise, FP32 math, broadcast moves/conversions/zero, scalar arithmetic/abs, optional TLB translation, strided and transposed-strided memory, TL memory
+reductions and prefix, packed-type conversion, gather/scatter/zip/compare/bitwise, FP32 math, broadcast moves/conversions/zero, scalar arithmetic/abs, optional TLB translation (stub-DTLB tested), strided and transposed-strided memory, TL memory
 engine and `ZttMemEngine`/`TLRAM` roundtrips, and full-Backend elaboration.
 
 ## Current configuration
