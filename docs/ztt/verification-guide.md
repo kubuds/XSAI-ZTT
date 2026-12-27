@@ -32,8 +32,8 @@ toc-title: "目录"
 |---|---|
 | v0.6 指令编码 | 138/138 条进入 XSAI decode |
 | 独立 Ztt 测试 | 最近一次完整运行 62/62；当前工作树重新运行了受影响模块 |
-| XSAI Ztt 集成测试 | 共 68 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
-| 完整 `XSTop` SoC elaboration | 通过（CHIRRTL 目标） |
+| XSAI Ztt 集成测试 | 共 69 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
+| 完整 `XSTop` SoC elaboration | 通过（CHIRRTL 目标；Ztt 与无 Ztt 两种配置） |
 | `Backend` elaboration | 通过 |
 | AME_spike 独立模拟器 | 构建成功，11 个单元测试程序退出码 0，最小 Ztt 程序通过 |
 | XSAI 兼容的 `riscv64-spike-so` | 尚未完成；当前只有实验性的旧 ABI 适配器 |
@@ -121,7 +121,13 @@ make init
    mill -i -Djvm-xmx=24G xiangshan.test.testOnly xiangshan.ZttTopElabTest
    ```
 
-6. 运行 AME_spike 的最小 Ztt 程序，见第 8 节。
+6. 运行不带 Ztt 的 `XSTop` elaboration 回归：
+
+   ```bash
+   mill -i -Djvm-xmx=24G xiangshan.test.testOnly xiangshan.XSTopNoZttElabTest
+   ```
+
+7. 运行 AME_spike 的最小 Ztt 程序，见第 7 节。
 
 ## 4.1 运行当前 XSAI Ztt 测试类
 
@@ -157,7 +163,9 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly $classes
   `ZttAbsIntegrationTest`、`ZttAbsDiffIntegrationTest`、
   `ZttCompareIntegrationTest`、`ZttGatherIntegrationTest`、
   `ZttScatterIntegrationTest`、`ZttConvIntegrationTest`、
-  `ZttMemEngineTlbTest`、`ZttMstatusDirtyTest` 等。
+  `ZttMemEngineTlbTest`、`ZttMstatusDirtyTest`、
+  `XSTopNoZttElabTest` 等。`XSTopNoZttElabTest` 是不启用 Ztt 的完整 SoC
+  elaboration 回归。
 
 ## 5.3 测试执行后端
 
@@ -176,8 +184,14 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly $classes
 mill -i -Djvm-xmx=24G xiangshan.test.testOnly xiangshan.ZttTopElabTest
 ```
 
-成功输出表示 Diplomacy 拓扑、MemBlock 连接和 Ztt DTLB 连接在完整 SoC
-结构中闭合。它**不是** Verilog 全核仿真，也不代表全核功能正确。
+成功输出表示 Diplomacy 拓扑、MemBlock 连接和专用 Ztt DTLB 连接在完整 SoC
+结构中闭合。无 Ztt 的回归：
+
+```bash
+mill -i -Djvm-xmx=24G xiangshan.test.testOnly xiangshan.XSTopNoZttElabTest
+```
+
+这两个测试都**不是** Verilog 全核仿真，也不代表全核功能正确。
 
 # 6. 独立 Ztt 测试
 
@@ -329,9 +343,10 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest
 
 1. **虚拟内存异常语义**：当前只实现可选 TLB 翻译和 stub-TLB 测试；
    PMP/PMA、page fault、access fault 和异常传播尚未完成。
-2. **专用 DTLB requestor**：当前借用空闲的 stream-prefetch DTLB requestor；
-   `ZttConfig` 使用 `prefetcher = None`。启用 prefetcher 的配置会在 elaboration
-   时被拒绝。
+2. **DTLB 与异常语义**：已分配专用 Ztt DTLB requestor，并调整了加载 TLB、
+   PTW filter、getGpa 和 PMP 端口偏移；`ZttConfig` 不再要求关闭 prefetcher。
+   PMP/PMA、TLB 异常、page fault、access fault 的传播仍未完成，也尚缺
+   功能级全核访存回归。
 3. **ordering/replay/ROB**：Ztt memory 指令的 ordering、replay 和 ROB
    异常回传尚未完成。
 4. **真实 issue/ROB 执行**：ZttFU 没有经过真实的 issue queue/ROB 全路径

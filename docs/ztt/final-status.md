@@ -28,7 +28,7 @@ ROB integration described below.
 - Standalone Ztt suite: 62/62 in the last full run.  At the current tree,
   targeted standalone regressions `ZttIssueTest`, `ZttMemTest`,
   `ZttCoreMemTest` and `ZttCoreTest` were rerun and passed.
-- XSAI Ztt integration suite: 68 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 69 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes before the later test
   additions).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
@@ -36,7 +36,9 @@ ROB integration described below.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
 - `ZttCoreElabTest` constructs `XSCore` DTS bindings inside a `BindingScope`.
 - `ZttTopElabTest` elaborates the full `XSTop` SoC with `ZttConfig` (CHIRRTL
-  target), including `MemBlock` and the Ztt DTLB connection.
+  target), including `MemBlock` and the dedicated Ztt DTLB connection.
+- `XSTopNoZttElabTest` elaborates the full `XSTop` with `HasZtt` disabled to
+  guard the non-Ztt DTLB width changes.
 
 ## Performance evidence
 
@@ -51,13 +53,13 @@ ROB integration described below.
 
 - **Virtual memory and ordering.**  `ZttMemEngine` has an optional
   `TlbRequestIO` and a translation state machine; a test maps a virtual address
-  through a stub TLB to a physical `TLRAM` address.  MemBlock now connects that
-  port to the stream-prefetch DTLB requestor when the prefetcher is disabled
-  (the `ZttConfig` case); prefetcher-enabled configurations are rejected.  A
-  dedicated Ztt DTLB requestor, PMP/PMA checking, access-fault/exception
-  propagation, load/store ordering, replay and ROB cancellation are still
-  missing, and the new connection has only been checked by compilation and
-  XSCore construction, not a functional full-core memory run.
+  through a stub TLB to a physical `TLRAM` address.  MemBlock allocates a
+  dedicated Ztt DTLB requestor when `HasZtt` is set and no longer reuses the
+  stream-prefetch port; the load TLB, PTW filter and getGpa/PMP requestor
+  offsets were widened.  The dedicated path is covered by full `XSTop`
+  elaboration with Ztt enabled and disabled, but not by a functional full-core
+  memory run.  PMP/PMA checking, TLB/page/access-fault propagation,
+  load/store ordering, replay and ROB cancellation are still missing.
 - **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction
   when Ztt instructions execute with `mstatus.MS == 0`; the smoke test passes
   only after enabling `mstatus.MS`.  The XSAI decode stage now rejects Ztt when

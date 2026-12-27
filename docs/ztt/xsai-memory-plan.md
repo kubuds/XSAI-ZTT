@@ -110,14 +110,13 @@ Get/PutPartial.  `ZttMemEngineTlbTest` maps VA `0x1000` to PA `0x80000000`,
 writes through the translated path, reads it back, and checks the produced
 command and address.
 
-The port is now connected inside MemBlock to the stream-prefetch DTLB
-requestor when the prefetcher is disabled.  `ZttConfig` inherits
-`prefetcher = None`, so this configuration enables translation and requires
-the stream requestor to be free.  Configurations with a prefetcher are rejected
-while the Ztt requestor is reusing that port.  This path is now elaborated as part of the full `XSTop` SoC.  It is still an
-interim arrangement: a dedicated Ztt DTLB requestor, PMP/PMA checks, TLB
-exceptions, access faults, ordering, replay and ROB semantics are not handled,
-and no full-core functional memory test has been run.  The
+The port is now connected inside MemBlock to a dedicated Ztt DTLB requestor
+allocated when `HasZtt` is set.  The load TLB width, PTW load filter and the
+getGpa/PMP requestor offsets were widened for the extra requestor, and the old
+stream-prefetch reuse/`require` was removed.  This path is elaborated as part
+of the full `XSTop` SoC for both Ztt and no-Ztt configurations.  PMP/PMA
+checks, TLB exceptions, access faults, ordering, replay and ROB semantics are
+not handled yet, and no full-core functional memory test has been run.  The
 default `ZttMemEngine()` still uses the physical address directly, so existing
 path tests remain unchanged.
 

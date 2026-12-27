@@ -30,7 +30,7 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 68 tests, including an
+- The XSAI integration test suite is green at 69 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
   decode test, a full `Backend` elaboration with `ZttCfg` in BJU3, a BJU3
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
@@ -147,20 +147,22 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 ## Current regression status
 
 The standalone Ztt regression is green at 62 tests and the XSAI Ztt integration
-suite at 68 tests.  The full 16-test `ZttIntegrationTest` class passed in about
+suite at 69 tests.  The full 16-test `ZttIntegrationTest` class passed in about
 55 minutes on the current tree; the remaining integration classes were run
 individually.  The root XSAI mill build also exposes a `ztt` module and
 nested `ztt.test` target that compile the same sources/tests
 (`mill ztt.compile`, `mill ztt.test.testOnly ztt.ZttDecoderTest`).  Decode,
 `ZttFU`, ExeUnit, Backend and the MemBlock TL memory path are exercised by the
-integration tests.  Full `XSCore`/SoC elaboration is not possible in a unit
-test because the graph needs the L2/SoC managers and interrupt sources, and
-there is no functional issue/ROB harness.
+integration tests.  Full `XSTop` elaboration is covered by `ZttTopElabTest`
+and `XSTopNoZttElabTest`; constructing `XSCore` standalone still needs the
+L2/SoC managers and interrupt sources, and there is no functional issue/ROB
+harness yet.
 
 ## Ztt memory TLB connection
 
-`ZttMemEngine` has an optional `TlbRequestIO`; MemBlock uses it when
-`HasZtt` and the prefetcher is disabled, reusing the stream-prefetch DTLB
-requestor.  `ZttConfig` has `prefetcher = None`, so it takes this path.
-Prefetcher-enabled Ztt configurations currently fail elaboration with a
-`require`.  PMP/PMA and access-fault semantics are not handled yet.
+`ZttMemEngine` has an optional `TlbRequestIO`; MemBlock now allocates a
+dedicated DTLB requestor when `HasZtt` is set.  The load TLB width, PTW load
+filter and the getGpa/PMP requestor offsets account for the extra requestor.
+`ZttConfig` no longer requires the prefetcher to be disabled.  The dedicated
+port is connected to `ZttMemEngine`; PMP/PMA, TLB/page/access-fault semantics
+are not handled yet.
