@@ -28,7 +28,7 @@ ROB integration described below.
 - Standalone Ztt suite: 62/62 in the last full run.  At the current tree,
   targeted standalone regressions `ZttIssueTest`, `ZttMemTest`,
   `ZttCoreMemTest` and `ZttCoreTest` were rerun and passed.
-- XSAI Ztt integration suite: 72 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 73 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes before the later test
   additions).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
@@ -42,6 +42,8 @@ ROB integration described below.
   load page fault reaches the ExeUnit exception vector.
 - `XSTopNoZttElabTest` elaborates the full `XSTop` with `HasZtt` disabled to
   guard the non-Ztt DTLB width changes.
+- `ZttRobExceptionTest` drives `ExceptionGen` with a Ztt page-fault writeback
+  and checks that the exception reaches its output.
 - `ZttDifftestTopElabTest` elaborates the full `XSTop` with
   `ZttDifftestConfig` and Difftest interfaces enabled.
 - The AME_spike v2 ABI test (`docs/ztt/software/ame-spike-v2-abi-test.cpp`)

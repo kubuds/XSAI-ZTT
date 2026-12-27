@@ -32,7 +32,7 @@ toc-title: "目录"
 |---|---|
 | v0.6 指令编码 | 138/138 条进入 XSAI decode |
 | 独立 Ztt 测试 | 最近一次完整运行 62/62；当前工作树重新运行了受影响模块 |
-| XSAI Ztt 集成测试 | 共 72 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
+| XSAI Ztt 集成测试 | 共 73 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
 | 完整 `XSTop` SoC elaboration | 通过（CHIRRTL 目标；Ztt、无 Ztt 和 Difftest 配置） |
 | `Backend` elaboration | 通过 |
 | AME_spike 独立模拟器 | 构建成功，11 个单元测试程序退出码 0，最小 Ztt 程序通过 |
@@ -170,11 +170,13 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly $classes
   `ZttCompareIntegrationTest`、`ZttGatherIntegrationTest`、
   `ZttScatterIntegrationTest`、`ZttConvIntegrationTest`、
   `ZttMemEngineTlbTest`、`ZttMstatusDirtyTest`、
-  `XSTopNoZttElabTest`、`ZttDifftestTopElabTest` 等。
+  `XSTopNoZttElabTest`、`ZttDifftestTopElabTest`、`ZttRobExceptionTest` 等。
   `XSTopNoZttElabTest` 是不启用 Ztt 的完整 SoC elaboration 回归，
   `ZttDifftestTopElabTest` 验证打开 Difftest 的完整 SoC elaboration。
   `ZttMemEngineTlbTest` 还检查 TLB page/access fault 输出和注入的 PMP 失败，
-  `ZttExeUnitMemPortTest` 检查 page fault 到达 ExeUnit exception vector。
+  `ZttExeUnitMemPortTest` 检查 page fault 到达 ExeUnit exception vector，
+  `ZttRobExceptionTest` 检查 Ztt page fault 通过 `ExceptionGen` writeback
+  group 到达 ROB 异常输出。
 
 ## 5.3 测试执行后端
 
