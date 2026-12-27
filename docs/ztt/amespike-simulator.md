@@ -74,52 +74,14 @@ The XSAI decode stage now rejects Ztt instructions through the CSR-provided
 commits.  `ZttMstatusDirtyTest` checks the Initial-to-Dirty transition at the
 `MstatusModule` level; the full ROB commit path has still only been elaborated.
 
-## Remaining full-core simulator blocker
+## XSAI DiffTest v2 适配
 
-AME_spike is a standalone ISA simulator.  Its `libriscv.so` is **not** an
-XiangShan DiffTest reference shared library:
+本地已实现基础 `ref_state_t` / `difftest_init_v2` 适配层，并通过
+GPR/FPR/VRF/PC/CSR/FCSR 等状态的 ABI 往返测试；详细内容、补丁和构建命令见
+[amespike-v2-adapter.md](amespike-v2-adapter.md)。
 
-- AME_spike does not contain the `difftest` adapter directory;
-- the DiffTest adapter from `OpenXiangShan/riscv-isa-sim` failed to compile
-  against AME_spike because AME_spike lacks the adapter's XiangShan-specific
-  `state_t`/`sim_t`/`processor_t`/`cfg_t` APIs (for example `mscratch`,
-  `nonvirtual_satp`, public `sim_t::step`, `set_mmio`, `dut_store_commit`,
-  `enable_difftest_logs` and `cfg_t::force_override`);
-- the current XSAI difftest `refproxy` uses the newer `ref_state_t` /
-  `difftest_init_v2` ABI, whereas the available reference adapter is the older
-  `diff_context_t` wrapper.
-
-A compatible AME DiffTest adapter (or an AME_spike branch with that adapter)
-is still needed before `riscv64-spike-so` can replace the 0-byte placeholder
-and before a full-core Spike-vs-RTL difftest run is possible.
-
-## Legacy DiffTest adapter experiment
-
-As a next step, the `difftest` adapter from `OpenXiangShan/riscv-isa-sim` was
-copied into AME_spike and the missing XiangShan-specific APIs were added
-locally (state aliases for `mscratch`/`sscratch`/`nonvirtual_satp`, public
-`sim_t::step`/`addr_to_mem`, `set_mmio`, `dut_store_commit`,
-`enable_difftest_logs`, `sc_failed`, `in_ambiguation_state`,
-`processor_t::check_interrupt` and `cfg_t::force_override`).  The adapter also
-had `_ztt` appended to its ISA string.
-
-This produced `AME_spike/difftest/build/riscv64-spike-so`, which exports the
-legacy `difftest_init`/`difftest_regcpy`/`difftest_exec` family.  It can be
-loaded and initialized after giving AME_spike's `sim_t` a dummy ELF argument
-(AME_spike requires a binary at construction time; the adapter normally starts
-without one).
-
-This legacy adapter is **not yet validated as an XSAI reference**:
-
-- it exports the older `diff_context_t` ABI, not the newer `ref_state_t` /
-  `difftest_init_v2` ABI used by this checkout's XSAI DiffTest;
-- a quick legacy-ABI test could read the reference PC but `difftest_exec` did
-  not advance it in that minimal harness, so the stepping path is not yet
-  demonstrated;
-- the matrix/AME-specific optional reference entry points used by the AME
-  difftest are not implemented.
-
-The legacy `.so` is therefore experimental.  The standalone `spike` executable
-remains the validated AME_spike artifact; a full-core reference requires a
-port to the current XSAI DiffTest ABI or an AME_spike branch that already
-provides it.
+当前仍未完成的是全核仿真构建与启动、负载加载、`difftest_exec` 的真实启动
+路径验证，以及 AME 矩阵/M/Acc 的 replay 状态接口。AME_spike 也不支持
+`sdtrig`，因此 trigger CSR 状态不能保证与 XSAI 全核一致。旧的
+`diff_context_t` ABI 仍保留用于兼容；在完成上述验证前，不能将其描述为
+已通过全核 DiffTest。

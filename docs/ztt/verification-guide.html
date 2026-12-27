@@ -363,12 +363,12 @@ DiffTest ABI 的参考模型运行。</p>
 </tr>
 <tr class="odd">
 <td>XSAI Ztt 集成测试</td>
-<td>共 71 项；完整 16 项 <code>ZttIntegrationTest</code>
+<td>共 72 项；完整 16 项 <code>ZttIntegrationTest</code>
 曾通过；后续新增用例逐项运行</td>
 </tr>
 <tr class="even">
 <td>完整 <code>XSTop</code> SoC elaboration</td>
-<td>通过（CHIRRTL 目标；Ztt 与无 Ztt 两种配置）</td>
+<td>通过（CHIRRTL 目标；Ztt、无 Ztt 和 Difftest 配置）</td>
 </tr>
 <tr class="odd">
 <td><code>Backend</code> elaboration</td>
@@ -465,15 +465,17 @@ XSAI 侧的完整 16 项 <code>ZttIntegrationTest</code> 运行约 55
 <div class="sourceCode" id="cb8"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.ZttTopElabTest</span></code></pre></div></li>
 <li><p>运行不带 Ztt 的 <code>XSTop</code> elaboration 回归：</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.XSTopNoZttElabTest</span></code></pre></div></li>
+<li><p>运行 Difftest-enabled <code>XSTop</code> elaboration：</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.ZttDifftestTopElabTest</span></code></pre></div></li>
 <li><p>运行 AME_spike 的最小 Ztt 程序，见第 7 节。</p></li>
 </ol>
 <h2 id="运行当前-xsai-ztt-测试类">4.1 运行当前 XSAI Ztt 测试类</h2>
 <p>可用下面的命令列出并运行所有 <code>Ztt*Test</code> 类：</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> <span class="st">&quot;</span><span class="va">$XSAI</span><span class="st">&quot;</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="va">classes</span><span class="op">=</span><span class="va">$(</span><span class="fu">grep</span> <span class="at">-hoE</span> <span class="st">&#39;class +Ztt[A-Za-z0-9]+Test&#39;</span> src/test/scala/xiangshan/<span class="pp">*</span>.scala <span class="dt">\</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">|</span> <span class="fu">awk</span> <span class="st">&#39;{print &quot;xiangshan.&quot; $2}&#39;</span> <span class="kw">|</span> <span class="fu">sort</span> <span class="at">-u</span><span class="va">)</span></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">&quot;</span><span class="va">$classes</span><span class="st">&quot;</span></span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>16G xiangshan.test.testOnly <span class="va">$classes</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> <span class="st">&quot;</span><span class="va">$XSAI</span><span class="st">&quot;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="va">classes</span><span class="op">=</span><span class="va">$(</span><span class="fu">grep</span> <span class="at">-hoE</span> <span class="st">&#39;class +Ztt[A-Za-z0-9]+Test&#39;</span> src/test/scala/xiangshan/<span class="pp">*</span>.scala <span class="dt">\</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">|</span> <span class="fu">awk</span> <span class="st">&#39;{print &quot;xiangshan.&quot; $2}&#39;</span> <span class="kw">|</span> <span class="fu">sort</span> <span class="at">-u</span><span class="va">)</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">&quot;</span><span class="va">$classes</span><span class="st">&quot;</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>16G xiangshan.test.testOnly <span class="va">$classes</span></span></code></pre></div>
 <p>注意：这个命令会运行全部类，耗时可能较长；如果当前 Mill/ScalaTest
 版本 不接受把多个类名一次传给
 <code>testOnly</code>，则逐个运行即可。日常验证建议先运行
@@ -496,11 +498,12 @@ XSAI 侧的完整 16 项 <code>ZttIntegrationTest</code> 运行约 55
 <code>ZttCompareIntegrationTest</code>、<code>ZttGatherIntegrationTest</code>、
 <code>ZttScatterIntegrationTest</code>、<code>ZttConvIntegrationTest</code>、
 <code>ZttMemEngineTlbTest</code>、<code>ZttMstatusDirtyTest</code>、
-<code>XSTopNoZttElabTest</code> 等。<code>XSTopNoZttElabTest</code>
-是不启用 Ztt 的完整 SoC elaboration
-回归。<code>ZttMemEngineTlbTest</code> 还检查 TLB page/access fault
-输出和 注入的 PMP 失败，<code>ZttExeUnitMemPortTest</code> 检查 page
-fault 到达 ExeUnit exception vector。</li>
+<code>XSTopNoZttElabTest</code>、<code>ZttDifftestTopElabTest</code>
+等。 <code>XSTopNoZttElabTest</code> 是不启用 Ztt 的完整 SoC elaboration
+回归， <code>ZttDifftestTopElabTest</code> 验证打开 Difftest 的完整 SoC
+elaboration。 <code>ZttMemEngineTlbTest</code> 还检查 TLB page/access
+fault 输出和注入的 PMP 失败， <code>ZttExeUnitMemPortTest</code> 检查
+page fault 到达 ExeUnit exception vector。</li>
 </ul>
 <h2 id="测试执行后端">5.3 测试执行后端</h2>
 <ul>
@@ -516,21 +519,23 @@ fault 到达 ExeUnit exception vector。</li>
 <p><code>ZttTopElabTest</code> 构造完整 <code>XSTop</code>、使用
 <code>ZttConfig</code>，并让 <code>ChiselStage</code> 输出 CHIRRTL 到
 <code>build/ztt-top</code>：</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.ZttTopElabTest</span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.ZttTopElabTest</span></code></pre></div>
 <p>成功输出表示 Diplomacy 拓扑、MemBlock 连接和专用 Ztt DTLB 连接在完整
 SoC 结构中闭合。无 Ztt 的回归：</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.XSTopNoZttElabTest</span></code></pre></div>
-<p>这两个测试都<strong>不是</strong> Verilog
+<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.XSTopNoZttElabTest</span></code></pre></div>
+<p>Difftest 配置的完整 SoC 回归：</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.ZttDifftestTopElabTest</span></code></pre></div>
+<p>这些测试都<strong>不是</strong> Verilog
 全核仿真，也不代表全核功能正确。</p>
 <h1 id="独立-ztt-测试">6. 独立 Ztt 测试</h1>
 <p>独立 Ztt 测试位于 <code>ztt/test/scala/ztt/</code>。完整运行：</p>
-<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> <span class="st">&quot;</span><span class="va">$XSAI</span><span class="st">&quot;</span></span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>16G ztt.test</span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> <span class="st">&quot;</span><span class="va">$XSAI</span><span class="st">&quot;</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>16G ztt.test</span></code></pre></div>
 <p>完整套件包含较慢的 Treadle math
 测试。当前工作树重新运行过的定向模块：</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> ztt.ZttIssueTest ztt.ZttMemTest ztt.ZttCoreMemTest ztt.ZttCoreTest<span class="kw">;</span> <span class="cf">do</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  <span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>16G ztt.test.testOnly <span class="st">&quot;</span><span class="va">$t</span><span class="st">&quot;</span></span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> ztt.ZttIssueTest ztt.ZttMemTest ztt.ZttCoreMemTest ztt.ZttCoreTest<span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>16G ztt.test.testOnly <span class="st">&quot;</span><span class="va">$t</span><span class="st">&quot;</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span></code></pre></div>
 <p>这些模块用于确认
 <code>ZttIssue</code>、<code>ZttMem</code>、<code>ZttCore</code>
 的接口修改和异常输出 没有破坏独立核心路径。</p>
@@ -542,8 +547,8 @@ SoC 结构中闭合。无 Ztt 的回归：</p>
 <code>docs/ztt/amespike-simulator.md</code>。当前可执行文件位于：</p>
 <pre class="text"><code>$TOOLS/amespike-install/bin/spike</code></pre>
 <h2 id="运行-ame_spike-单元测试">7.2 运行 AME_spike 单元测试</h2>
-<div class="sourceCode" id="cb17"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> <span class="st">&quot;</span><span class="va">$WS</span><span class="st">/xiangshan-ame/sources/AME_spike/build&quot;</span></span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> check</span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> <span class="st">&quot;</span><span class="va">$WS</span><span class="st">/xiangshan-ame/sources/AME_spike/build&quot;</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> check</span></code></pre></div>
 <p>预期退出码为 0。测试包括
 <code>ztt_encoding</code>、<code>ztt_decode</code>、<code>ztt_semantics</code>、
 <code>ztt_validation</code>、<code>ztt_atomicity</code>、<code>ztt_execute</code>、<code>ztt_state</code>、
@@ -564,37 +569,37 @@ SoC 结构中闭合。无 Ztt 的回归：</p>
 <li>通过 HTIF <code>tohost</code> 退出。</li>
 </ol>
 <p>使用工作区的 RISC-V binutils 汇编和链接：</p>
-<div class="sourceCode" id="cb18"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">BU</span><span class="op">=</span><span class="va">$TOOLS</span>/binutils-prefix</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">LD_LIBRARY_PATH</span><span class="op">=</span><span class="st">&quot;</span><span class="va">$BU</span><span class="st">/usr/lib/x86_64-linux-gnu</span><span class="va">${LD_LIBRARY_PATH</span><span class="op">:+</span>:<span class="va">$LD_LIBRARY_PATH}</span><span class="st">&quot;</span></span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="va">$BU</span><span class="ex">/usr/bin/riscv64-linux-gnu-as</span> <span class="at">-march</span><span class="op">=</span>rv64gc <span class="dt">\</span></span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">-o</span> /tmp/ztt-smoke.o docs/ztt/amespike-smoke.S</span>
-<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="va">$BU</span><span class="ex">/usr/bin/riscv64-linux-gnu-ld</span> <span class="dt">\</span></span>
-<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">-T</span> docs/ztt/amespike-smoke.ld <span class="dt">\</span></span>
-<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">-o</span> /tmp/ztt-smoke.elf /tmp/ztt-smoke.o</span>
-<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a><span class="va">$TOOLS</span><span class="ex">/amespike-install/bin/spike</span> <span class="dt">\</span></span>
-<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">--isa</span><span class="op">=</span>rv64imafdc_ztt <span class="dt">\</span></span>
-<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>  /tmp/ztt-smoke.elf</span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">BU</span><span class="op">=</span><span class="va">$TOOLS</span>/binutils-prefix</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">LD_LIBRARY_PATH</span><span class="op">=</span><span class="st">&quot;</span><span class="va">$BU</span><span class="st">/usr/lib/x86_64-linux-gnu</span><span class="va">${LD_LIBRARY_PATH</span><span class="op">:+</span>:<span class="va">$LD_LIBRARY_PATH}</span><span class="st">&quot;</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="va">$BU</span><span class="ex">/usr/bin/riscv64-linux-gnu-as</span> <span class="at">-march</span><span class="op">=</span>rv64gc <span class="dt">\</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">-o</span> /tmp/ztt-smoke.o docs/ztt/amespike-smoke.S</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="va">$BU</span><span class="ex">/usr/bin/riscv64-linux-gnu-ld</span> <span class="dt">\</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">-T</span> docs/ztt/amespike-smoke.ld <span class="dt">\</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">-o</span> /tmp/ztt-smoke.elf /tmp/ztt-smoke.o</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a><span class="va">$TOOLS</span><span class="ex">/amespike-install/bin/spike</span> <span class="dt">\</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">--isa</span><span class="op">=</span>rv64imafdc_ztt <span class="dt">\</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>  /tmp/ztt-smoke.elf</span></code></pre></div>
 <p>预期退出码为 0。若 <code>mstatus.MS</code> 未使能，AME_spike 会对
 <code>ame.acquire</code> 报告
 <code>trap_illegal_instruction</code>；这属于规范行为。</p>
 <h2 id="ame_spike-与-xsai-difftest">7.4 AME_spike 与 XSAI DiffTest</h2>
-<p>AME_spike 当前没有适配 XSAI 的 <code>ref_state_t</code> /
-<code>difftest_init_v2</code> ABI。已构建的实验性
-<code>AME_spike/difftest/build/riscv64-spike-so</code> 使用旧
-ABI，尚未作为 XSAI 参考模型验证。完整核心的 DiffTest
-和全核仿真仍需要兼容适配器或相应分支。</p>
+<p>AME_spike 的本地基础适配层已支持 XSAI 的 <code>ref_state_t</code> /
+<code>difftest_init_v2</code> ABI，<code>ref_state_t</code> 大小为 1400
+字节；ABI 往返测试通过。 详细布局、构建和测试命令见 <a href="amespike-v2-adapter.md">amespike-v2-adapter.md</a>。 但 XSAI
+全核仿真、真实启动/加载、<code>difftest_exec</code> 路径和 AME replay
+接口 尚未完成，因此仍不能把当前适配层描述为已完成全核 DiffTest。</p>
 <h1 id="性能测量复现">8. 性能测量复现</h1>
 <h2 id="zttfu-到-tlram-的-16-beat-路径">8.1 ZttFU 到 TLRAM 的 16-beat
 路径</h2>
-<div class="sourceCode" id="cb19"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.ZttMemPathIntegrationTest</span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>24G xiangshan.test.testOnly xiangshan.ZttMemPathIntegrationTest</span></code></pre></div>
 <p>测试会输出类似：</p>
 <pre class="text"><code>[ztt-mem-path-bench] mss.1r=99 mls.1r=99</code></pre>
 <p>该数值包含 16 个 32-bit beat 的 TileLink Get/PutPartial 和引擎响应，
 不包含 TLB、L2、cache 分配和系统内存延迟。</p>
 <h2 id="stub-tlb-翻译路径">8.2 stub-TLB 翻译路径</h2>
-<div class="sourceCode" id="cb21"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest</span></code></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mill</span> <span class="at">-i</span> <span class="at">-Djvm-xmx</span><span class="op">=</span>16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest</span></code></pre></div>
 <p>测试会输出类似：</p>
 <pre class="text"><code>[ztt-tlb-bench] write=7 read=7</code></pre>
 <p>这是 stub TLB 立即响应条件下的 4 字节写/读延迟。</p>
@@ -674,9 +679,10 @@ ordering、replay 和 ROB 异常回传尚未完成。</li>
 queue/ROB 全路径 功能验证。</li>
 <li><strong>完整核心仿真和性能</strong>：<code>XSTop</code> 只通过
 elaboration，未完成全核功能仿真 或全核性能测量。</li>
-<li><strong>DiffTest 参考模型</strong>：AME_spike 的旧 ABI 适配器还不是
-XSAI <code>ref_state_t</code>/<code>difftest_init_v2</code>
-参考库。</li>
+<li><strong>DiffTest 参考模型</strong>：AME_spike 已实现基础 v2 ABI
+适配层并通过 ABI 往返测试，但尚未完成全核启动/加载和真实 Spike-vs-RTL
+Difftest； AME replay、矩阵/M/Acc 状态以及 trigger/SDTRIG
+兼容性仍未完成。</li>
 <li><strong>mstatus.MS 全路径</strong>：decode 拒绝和
 <code>MstatusModule</code> 的 Initial→Dirty 测试已经完成，但真实
 Rename→ROB→CSR 全流程的行为测试 仍缺少。</li>

@@ -1,0 +1,72 @@
+#include "refproxy.h"
+#include <dlfcn.h>
+#include <cstdio>
+#include <cstring>
+#include <cstdint>
+
+int main(int argc, char **argv) {
+  const char *so = argc > 1 ? argv[1] : "/home/w/Documents/deepseek-harness/default-workspace/xiangshan-ame/sources/AME_spike/difftest/build/riscv64-spike-so";
+  std::printf("sizeof(ref_state_t)=%zu\n", sizeof(ref_state_t));
+  std::printf("loading %s\n", so); std::fflush(stdout);
+  void *h = dlopen(so, RTLD_LAZY);
+  if (!h) { std::fprintf(stderr, "dlopen failed: %s\n", dlerror()); return 2; }
+  auto init_v2 = (void (*)(unsigned))dlsym(h, "difftest_init_v2");
+  auto regcpy = (void (*)(void *, bool, bool))dlsym(h, "difftest_regcpy");
+  auto close_fn = (void (*)())dlsym(h, "difftest_close");
+  if (!init_v2 || !regcpy) { std::fprintf(stderr, "missing v2 symbols\n"); return 3; }
+  std::printf("calling init_v2(%zu)\n", sizeof(ref_state_t)); std::fflush(stdout);
+  init_v2(sizeof(ref_state_t));
+  std::printf("init_v2 returned\n"); std::fflush(stdout);
+
+  ref_state_t in{};
+  for (int i = 0; i < 32; i++) {
+    in.xrf.value[i] = i == 0 ? 0 : 0x1000 + i;
+    in.frf.value[i] = 0x2000 + i;
+  }
+  for (int i = 0; i < 64; i++) {
+    in.vrf.value[i] = 0x3000 + i;
+  }
+  in.pc = 0x80000000;
+  in.csr.privilegeMode = 3;
+  in.csr.mstatus = 0x6600;
+  in.csr.sstatus = 0x6600;
+  in.csr.mepc = 0x80000120;
+  in.csr.mcause = 0x5;
+  in.fcsr.fcsr = 0x7;
+  in.vcsr.vstart = 0;
+  in.vcsr.vxsat = 1;
+  in.vcsr.vxrm = 2;
+  in.vcsr.vl = 4;
+  in.triggercsr.tselect = 2;
+  in.triggercsr.tdata1 = 0x1234;
+  std::printf("calling regcpy to ref\n"); std::fflush(stdout);
+  regcpy(&in, DUT_TO_REF, false);
+  std::printf("regcpy to ref returned\n"); std::fflush(stdout);
+
+  ref_state_t out{};
+  regcpy(&out, REF_TO_DUT, false);
+  int errors = 0;
+  auto check = [&](const char *name, uint64_t got, uint64_t exp) {
+    if (got != exp) { std::fprintf(stderr, "%s mismatch: got=%#lx exp=%#lx\n", name, got, exp); errors++; }
+  };
+  for (int i = 0; i < 32; i++) {
+    check("xrf", out.xrf.value[i], in.xrf.value[i]);
+    check("frf", out.frf.value[i], in.frf.value[i]);
+  }
+  for (int i = 0; i < 64; i++) check("vrf", out.vrf.value[i], in.vrf.value[i]);
+  check("pc", out.pc, in.pc);
+  check("priv", out.csr.privilegeMode, in.csr.privilegeMode);
+  check("mstatus.FS/VS", out.csr.mstatus & 0x6600, in.csr.mstatus & 0x6600);
+  check("sstatus.FS/VS", out.csr.sstatus & 0x6600, in.csr.sstatus & 0x6600);
+  check("mepc", out.csr.mepc, in.csr.mepc);
+  check("mcause", out.csr.mcause, in.csr.mcause);
+  check("fcsr", out.fcsr.fcsr, in.fcsr.fcsr);
+  check("vxsat", out.vcsr.vxsat, in.vcsr.vxsat);
+  check("vxrm", out.vcsr.vxrm, in.vcsr.vxrm);
+  check("vl", out.vcsr.vl, in.vcsr.vl);
+  check("tselect", out.triggercsr.tselect, in.triggercsr.tselect);
+  if (close_fn) close_fn();
+  dlclose(h);
+  std::printf("v2 ABI round-trip errors=%d\n", errors);
+  return errors ? 4 : 0;
+}

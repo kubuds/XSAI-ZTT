@@ -28,7 +28,7 @@ ROB integration described below.
 - Standalone Ztt suite: 62/62 in the last full run.  At the current tree,
   targeted standalone regressions `ZttIssueTest`, `ZttMemTest`,
   `ZttCoreMemTest` and `ZttCoreTest` were rerun and passed.
-- XSAI Ztt integration suite: 71 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 72 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes before the later test
   additions).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
@@ -42,6 +42,11 @@ ROB integration described below.
   load page fault reaches the ExeUnit exception vector.
 - `XSTopNoZttElabTest` elaborates the full `XSTop` with `HasZtt` disabled to
   guard the non-Ztt DTLB width changes.
+- `ZttDifftestTopElabTest` elaborates the full `XSTop` with
+  `ZttDifftestConfig` and Difftest interfaces enabled.
+- The AME_spike v2 ABI test (`docs/ztt/software/ame-spike-v2-abi-test.cpp`)
+  loads the adapter library, calls `difftest_init_v2(1400)`, and round-trips
+  GPR/FPR/VRF/PC/CSR/FCSR state with zero errors.
 
 ## Performance evidence
 
@@ -80,13 +85,12 @@ ROB integration described below.
 - **Full-core run.**  `XSCore`/`XSTile` still cannot be elaborated standalone,
   but the closed `XSTop` SoC now elaborates with `ZttConfig` in
   `ZttTopElabTest`.  That is elaboration only, not a functional full-core run.
-  A standalone AME_spike simulator is built (see
-  `docs/ztt/amespike-simulator.md`), but there is still no compatible
-  `riscv64-spike-so` for the XSAI DiffTest `ref_state_t`/v2 ABI.  A legacy-ABI
-  adapter was built experimentally, but it has not been shown to be
-  ABI-compatible or to execute through the XSAI reference interface.  The
-  NEMU/Spike shared libraries under `ready-to-run` remain 0-byte placeholders
-  for a functional full-core run.
+  A standalone AME_spike simulator and a local base adapter for the XSAI
+  `ref_state_t`/`difftest_init_v2` v2 ABI are built (see
+  `docs/ztt/amespike-v2-adapter.md`); the ABI round-trip test passes.  The
+  full-core emulator build, boot/load run and actual Spike-vs-RTL Difftest
+  execution have not been performed.  AME matrix/M/Acc replay and
+  trigger/SDTRIG state compatibility are also still missing.
 - **Final performance.**  Full issue/ROB/cache/TLB latency has not been
   measured; current numbers are FU/ExeUnit/TL-path estimates.
 - **Verification memory.**  `ZttLocalMem` remains a verification-only scratch

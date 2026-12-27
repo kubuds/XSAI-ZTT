@@ -30,7 +30,7 @@
   includes immediate (`csrrwi`), bit-clear (`csrrc`) and read-only
   (`ameown`) illegal-write checks.  A 4x4 int32 `mmulacc.2d`/`mmov.m.a`
   sequence checks the 2D matrix multiply path (all-ones A and B give 4).
-- The XSAI integration test suite is green at 71 tests, including an
+- The XSAI integration test suite is green at 72 tests, including an
   all-138-encoding `DecodeUnit` mapping test, an all-42-entry Ztt CSR window
   decode test, a full `Backend` elaboration with `ZttCfg` in BJU3, a BJU3
   `ExeUnit` elaboration, single-FU and Alu/Ztt multi-FU `ExeUnit` functional
@@ -152,16 +152,18 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 ## Current regression status
 
 The standalone Ztt regression is green at 62 tests and the XSAI Ztt integration
-suite at 71 tests.  The full 16-test `ZttIntegrationTest` class passed in about
+suite at 72 tests.  The full 16-test `ZttIntegrationTest` class passed in about
 55 minutes on the current tree; the remaining integration classes were run
 individually.  The root XSAI mill build also exposes a `ztt` module and
 nested `ztt.test` target that compile the same sources/tests
 (`mill ztt.compile`, `mill ztt.test.testOnly ztt.ZttDecoderTest`).  Decode,
 `ZttFU`, ExeUnit, Backend and the MemBlock TL memory path are exercised by the
-integration tests.  Full `XSTop` elaboration is covered by `ZttTopElabTest`
-and `XSTopNoZttElabTest`; constructing `XSCore` standalone still needs the
-L2/SoC managers and interrupt sources, and there is no functional issue/ROB
-harness yet.
+integration tests.  Full `XSTop` elaboration is covered by `ZttTopElabTest`,
+`XSTopNoZttElabTest`, and `ZttDifftestTopElabTest` (which enables Difftest via
+`ZttDifftestConfig`); constructing `XSCore` standalone still needs the L2/SoC
+managers and interrupt sources, and there is no functional issue/ROB harness
+yet.  A local AME_spike v2 ABI adapter is present and its `ref_state_t`/v2
+round-trip test passes, but a full-core Spike-vs-RTL run has not been done.
 
 ## Ztt memory TLB connection
 

@@ -32,8 +32,8 @@ toc-title: "目录"
 |---|---|
 | v0.6 指令编码 | 138/138 条进入 XSAI decode |
 | 独立 Ztt 测试 | 最近一次完整运行 62/62；当前工作树重新运行了受影响模块 |
-| XSAI Ztt 集成测试 | 共 71 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
-| 完整 `XSTop` SoC elaboration | 通过（CHIRRTL 目标；Ztt 与无 Ztt 两种配置） |
+| XSAI Ztt 集成测试 | 共 72 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
+| 完整 `XSTop` SoC elaboration | 通过（CHIRRTL 目标；Ztt、无 Ztt 和 Difftest 配置） |
 | `Backend` elaboration | 通过 |
 | AME_spike 独立模拟器 | 构建成功，11 个单元测试程序退出码 0，最小 Ztt 程序通过 |
 | XSAI 兼容的 `riscv64-spike-so` | 尚未完成；当前只有实验性的旧 ABI 适配器 |
@@ -127,7 +127,13 @@ make init
    mill -i -Djvm-xmx=24G xiangshan.test.testOnly xiangshan.XSTopNoZttElabTest
    ```
 
-7. 运行 AME_spike 的最小 Ztt 程序，见第 7 节。
+7. 运行 Difftest-enabled `XSTop` elaboration：
+
+   ```bash
+   mill -i -Djvm-xmx=24G xiangshan.test.testOnly xiangshan.ZttDifftestTopElabTest
+   ```
+
+8. 运行 AME_spike 的最小 Ztt 程序，见第 7 节。
 
 ## 4.1 运行当前 XSAI Ztt 测试类
 
@@ -164,10 +170,11 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly $classes
   `ZttCompareIntegrationTest`、`ZttGatherIntegrationTest`、
   `ZttScatterIntegrationTest`、`ZttConvIntegrationTest`、
   `ZttMemEngineTlbTest`、`ZttMstatusDirtyTest`、
-  `XSTopNoZttElabTest` 等。`XSTopNoZttElabTest` 是不启用 Ztt 的完整 SoC
-  elaboration 回归。`ZttMemEngineTlbTest` 还检查 TLB page/access fault 输出和
-  注入的 PMP 失败，`ZttExeUnitMemPortTest` 检查 page fault 到达 ExeUnit
-  exception vector。
+  `XSTopNoZttElabTest`、`ZttDifftestTopElabTest` 等。
+  `XSTopNoZttElabTest` 是不启用 Ztt 的完整 SoC elaboration 回归，
+  `ZttDifftestTopElabTest` 验证打开 Difftest 的完整 SoC elaboration。
+  `ZttMemEngineTlbTest` 还检查 TLB page/access fault 输出和注入的 PMP 失败，
+  `ZttExeUnitMemPortTest` 检查 page fault 到达 ExeUnit exception vector。
 
 ## 5.3 测试执行后端
 
@@ -193,7 +200,13 @@ mill -i -Djvm-xmx=24G xiangshan.test.testOnly xiangshan.ZttTopElabTest
 mill -i -Djvm-xmx=24G xiangshan.test.testOnly xiangshan.XSTopNoZttElabTest
 ```
 
-这两个测试都**不是** Verilog 全核仿真，也不代表全核功能正确。
+Difftest 配置的完整 SoC 回归：
+
+```bash
+mill -i -Djvm-xmx=24G xiangshan.test.testOnly xiangshan.ZttDifftestTopElabTest
+```
+
+这些测试都**不是** Verilog 全核仿真，也不代表全核功能正确。
 
 # 6. 独立 Ztt 测试
 
@@ -280,10 +293,11 @@ $TOOLS/amespike-install/bin/spike \
 
 ## 7.4 AME_spike 与 XSAI DiffTest
 
-AME_spike 当前没有适配 XSAI 的
-`ref_state_t` / `difftest_init_v2` ABI。已构建的实验性
-`AME_spike/difftest/build/riscv64-spike-so` 使用旧 ABI，尚未作为 XSAI
-参考模型验证。完整核心的 DiffTest 和全核仿真仍需要兼容适配器或相应分支。
+AME_spike 的本地基础适配层已支持 XSAI 的 `ref_state_t` /
+`difftest_init_v2` ABI，`ref_state_t` 大小为 1400 字节；ABI 往返测试通过。
+详细布局、构建和测试命令见 [amespike-v2-adapter.md](amespike-v2-adapter.md)。
+但 XSAI 全核仿真、真实启动/加载、`difftest_exec` 路径和 AME replay 接口
+尚未完成，因此仍不能把当前适配层描述为已完成全核 DiffTest。
 
 # 8. 性能测量复现
 
@@ -357,8 +371,9 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest
    功能验证。
 5. **完整核心仿真和性能**：`XSTop` 只通过 elaboration，未完成全核功能仿真
    或全核性能测量。
-6. **DiffTest 参考模型**：AME_spike 的旧 ABI 适配器还不是 XSAI
-   `ref_state_t`/`difftest_init_v2` 参考库。
+6. **DiffTest 参考模型**：AME_spike 已实现基础 v2 ABI 适配层并通过
+   ABI 往返测试，但尚未完成全核启动/加载和真实 Spike-vs-RTL Difftest；
+   AME replay、矩阵/M/Acc 状态以及 trigger/SDTRIG 兼容性仍未完成。
 7. **mstatus.MS 全路径**：decode 拒绝和 `MstatusModule` 的
    Initial→Dirty 测试已经完成，但真实 Rename→ROB→CSR 全流程的行为测试
    仍缺少。
