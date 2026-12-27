@@ -120,3 +120,9 @@ exceptions, access faults, ordering, replay and ROB semantics are not handled,
 and no full-core functional memory test has been run.  The
 default `ZttMemEngine()` still uses the physical address directly, so existing
 path tests remain unchanged.
+
+
+The stub-TLB translation path measures 7 cycles for a 4-byte write and 7
+cycles for a 4-byte read (request acceptance through completion) in
+`ZttMemEngineTlbTest`; the stub responds immediately, so this excludes a real
+DTLB, page walk and L2 latency.

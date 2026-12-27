@@ -115,3 +115,13 @@ claim about XSAI's eventual LSU latency.
 - The full Verilator regression currently takes about an hour because of the
   HardFloat units and lookup tables; test splitting or area optimization is
   needed before routine use.
+
+
+### ZttMemEngine TLB path
+
+`ZttMemEngineTlbTest` instruments one 4-byte write and one 4-byte read through
+the engine's `TlbRequestIO` and a TLRAM.  With the stub TLB responding in its
+testbench immediately, both operations measured 7 cycles from request
+acceptance through memory completion.  The count includes the TLB request and
+response handshake and the TileLink transaction; it excludes a real DTLB,
+PTW page walk, L2 and PMP/access-fault latency.

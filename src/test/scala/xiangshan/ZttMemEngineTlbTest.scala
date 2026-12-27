@@ -60,7 +60,8 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.io.tlb.resp.valid.poke(false.B)
       dut.io.tlb.resp.bits.paddr(0).poke(0.U)
 
-      def issue(write: Boolean, va: BigInt, wdata: BigInt, cmd: UInt): BigInt = {
+      def issue(write: Boolean, va: BigInt, wdata: BigInt, cmd: UInt): (BigInt, Int) = {
+        var cycles = 0
         dut.io.mem.reqValid.poke(true.B)
         dut.io.mem.reqWrite.poke(write.B)
         dut.io.mem.reqAddr.poke(va.U)
@@ -69,35 +70,41 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
         while (dut.io.tlb.req.valid.peek().litValue == 0 && guard < 200) {
           dut.clock.step()
           guard += 1
+          cycles += 1
         }
         assert(dut.io.tlb.req.valid.peek().litToBoolean, "engine did not issue a TLB request")
         dut.io.tlb.req.bits.vaddr.expect(va.U)
         dut.io.tlb.req.bits.cmd.expect(cmd)
         dut.clock.step()
+        cycles += 1
         guard = 0
         while (dut.io.tlb.resp.ready.peek().litValue == 0 && guard < 200) {
           dut.clock.step()
           guard += 1
+          cycles += 1
         }
         assert(dut.io.tlb.resp.ready.peek().litToBoolean, "engine did not wait for a TLB response")
         dut.io.tlb.resp.valid.poke(true.B)
         dut.io.tlb.resp.bits.paddr(0).poke(0x80000000L.U)
         dut.clock.step()
+        cycles += 1
         dut.io.tlb.resp.valid.poke(false.B)
         guard = 0
         while (dut.io.mem.reqReady.peek().litValue == 0 && guard < 500) {
           dut.clock.step()
           guard += 1
+          cycles += 1
         }
         assert(dut.io.mem.reqReady.peek().litToBoolean, "memory request did not complete")
         val data = dut.io.mem.rdata.peek().litValue
         dut.io.mem.reqValid.poke(false.B)
         dut.clock.step()
-        data
+        (data, cycles)
       }
 
-      issue(write = true, va = 0x1000, wdata = BigInt("12345678", 16), cmd = TlbCmd.write)
-      val got = issue(write = false, va = 0x1000, wdata = 0, cmd = TlbCmd.read)
+      val (_, writeCycles) = issue(write = true, va = 0x1000, wdata = BigInt("12345678", 16), cmd = TlbCmd.write)
+      val (got, readCycles) = issue(write = false, va = 0x1000, wdata = 0, cmd = TlbCmd.read)
+      println(s"[ztt-tlb-bench] write=$writeCycles read=$readCycles")
       assert(got == BigInt("12345678", 16), s"translated read got=${got.toString(16)}")
     }
   }
