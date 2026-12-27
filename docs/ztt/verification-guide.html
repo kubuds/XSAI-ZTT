@@ -499,8 +499,8 @@ XSAI 侧的完整 16 项 <code>ZttIntegrationTest</code> 运行约 55
 <code>XSTopNoZttElabTest</code> 等。<code>XSTopNoZttElabTest</code>
 是不启用 Ztt 的完整 SoC elaboration
 回归。<code>ZttMemEngineTlbTest</code> 还检查 TLB page/access fault
-输出， <code>ZttExeUnitMemPortTest</code> 检查 page fault 到达 ExeUnit
-exception vector。</li>
+输出和 注入的 PMP 失败，<code>ZttExeUnitMemPortTest</code> 检查 page
+fault 到达 ExeUnit exception vector。</li>
 </ul>
 <h2 id="测试执行后端">5.3 测试执行后端</h2>
 <ul>
@@ -661,12 +661,13 @@ ABI，尚未作为 XSAI 参考模型验证。完整核心的 DiffTest
 <ol type="1">
 <li><strong>虚拟内存异常语义</strong>：已支持可选 TLB 翻译、TLB
 page/access fault 以及 TL denied/corrupt 到 Ztt load/store exception
-vector 的传播；但 PMP/PMA 检查、guest page fault 的独立 cause
-选择尚未完成。</li>
+vector 的传播；XSAI PMPChecker 的失败响应已接入
+<code>ZttMemEngine</code> 并通过引擎级注入测试，但 仍缺完整 PMP CSR
+编程/full-core 端到端验证和 guest page fault 的独立 cause 选择。</li>
 <li><strong>DTLB 与异常语义</strong>：已分配专用 Ztt DTLB
 requestor，并调整了加载 TLB、 PTW filter、getGpa 和 PMP
 端口偏移；<code>ZttConfig</code> 不再要求关闭 prefetcher。
-仍缺功能级全核访存回归和 PMP/PMA 传播。</li>
+仍缺功能级全核访存回归和 PMP/PMA 端到端验证。</li>
 <li><strong>ordering/replay/ROB</strong>：Ztt memory 指令的
 ordering、replay 和 ROB 异常回传尚未完成。</li>
 <li><strong>真实 issue/ROB 执行</strong>：ZttFU 没有经过真实的 issue

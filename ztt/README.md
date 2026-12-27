@@ -164,8 +164,8 @@ M registers, executes `madd.ew`, and checks the write back into M2.
   the datatype and uses 32-bit elements.
 - Base addresses must be 4-byte aligned; unsupported types set `UN`.
 - The first interface is a single-beat zero-latency request port, not an LSU
-  adapter: PMP/PMA protection, multi-cycle responses and ordering are still
-  outstanding.
+  adapter: end-to-end PMP/PMA verification, multi-cycle responses and ordering
+  are still outstanding.
 - A dedicated `mWriteEn/mWriteAddr/mWriteData` result port feeds M on loads.
 
 ## Memory path in ZttCore

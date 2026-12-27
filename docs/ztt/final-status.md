@@ -38,8 +38,8 @@ ROB integration described below.
 - `ZttTopElabTest` elaborates the full `XSTop` SoC with `ZttConfig` (CHIRRTL
   target), including `MemBlock` and the dedicated Ztt DTLB connection.
 - `ZttMemEngineTlbTest` checks translated read/write plus TLB page/access fault
-  outputs; `ZttExeUnitMemPortTest` checks that a load page fault reaches the
-  ExeUnit exception vector.
+  outputs and an injected PMP failure; `ZttExeUnitMemPortTest` checks that a
+  load page fault reaches the ExeUnit exception vector.
 - `XSTopNoZttElabTest` elaborates the full `XSTop` with `HasZtt` disabled to
   guard the non-Ztt DTLB width changes.
 
@@ -62,7 +62,9 @@ ROB integration described below.
   offsets were widened.  The dedicated path is covered by full `XSTop`
   elaboration with Ztt enabled and disabled, but not by a functional full-core
   memory run.  The engine and ExeUnit now propagate TLB page/access faults and
-  TL denied/corrupt responses; PMP/PMA checking and guest-page-fault cause
+  TL denied/corrupt responses.  The XSAI PMPChecker failure outputs are wired
+  into `ZttMemEngine` and its engine-level failure path is tested; an
+  end-to-end programmed-PMP/full-core test and guest-page-fault cause
   selection, load/store ordering, replay and ROB cancellation are still
   missing.
 - **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction

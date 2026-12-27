@@ -99,7 +99,8 @@ claim about XSAI's eventual LSU latency.
   standalone Ztt core and `ZttLocalMem` are still used for verification-only
   local memory tests.
 - The TL memory engine has optional TLB translation and TLB/TL page/access
-  fault propagation, but PMP/PMA, multi-cycle ordering/replay and ROB
+  fault propagation, and the XSAI PMPChecker failure response is wired in; but
+  end-to-end PMP/PMA verification, multi-cycle ordering/replay and ROB
   exception support are still open.
 - The implemented datatype baseline includes int32, packed int8/int16 for
   mpack/munpack, and FP32 for mfrint, the ldexp/redexp family, reciprocal/

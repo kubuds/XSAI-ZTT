@@ -165,8 +165,9 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly $classes
   `ZttScatterIntegrationTest`、`ZttConvIntegrationTest`、
   `ZttMemEngineTlbTest`、`ZttMstatusDirtyTest`、
   `XSTopNoZttElabTest` 等。`XSTopNoZttElabTest` 是不启用 Ztt 的完整 SoC
-  elaboration 回归。`ZttMemEngineTlbTest` 还检查 TLB page/access fault 输出，
-  `ZttExeUnitMemPortTest` 检查 page fault 到达 ExeUnit exception vector。
+  elaboration 回归。`ZttMemEngineTlbTest` 还检查 TLB page/access fault 输出和
+  注入的 PMP 失败，`ZttExeUnitMemPortTest` 检查 page fault 到达 ExeUnit
+  exception vector。
 
 ## 5.3 测试执行后端
 
@@ -343,11 +344,13 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest
 当前原型尚未完成下列生产级能力，因此验证时不应把这些项目当作已通过：
 
 1. **虚拟内存异常语义**：已支持可选 TLB 翻译、TLB page/access fault 以及
-   TL denied/corrupt 到 Ztt load/store exception vector 的传播；但 PMP/PMA
-   检查、guest page fault 的独立 cause 选择尚未完成。
+   TL denied/corrupt 到 Ztt load/store exception vector 的传播；XSAI
+   PMPChecker 的失败响应已接入 `ZttMemEngine` 并通过引擎级注入测试，但
+   仍缺完整 PMP CSR 编程/full-core 端到端验证和 guest page fault 的独立
+   cause 选择。
 2. **DTLB 与异常语义**：已分配专用 Ztt DTLB requestor，并调整了加载 TLB、
    PTW filter、getGpa 和 PMP 端口偏移；`ZttConfig` 不再要求关闭 prefetcher。
-   仍缺功能级全核访存回归和 PMP/PMA 传播。
+   仍缺功能级全核访存回归和 PMP/PMA 端到端验证。
 3. **ordering/replay/ROB**：Ztt memory 指令的 ordering、replay 和 ROB
    异常回传尚未完成。
 4. **真实 issue/ROB 执行**：ZttFU 没有经过真实的 issue queue/ROB 全路径

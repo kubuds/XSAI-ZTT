@@ -95,9 +95,10 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
 - `ZttMemEngine` is attached to `MemBlock.uncache_xbar`, and `XSCore` connects
   `backend.io.zttMem` to `memBlock.io.zttMem`.  With translation enabled it
   uses the dedicated DTLB requestor.  TLB page/access faults and TL
-  denied/corrupt responses propagate to Ztt load/store exceptions; PMP/PMA
-  checking, guest-page-fault cause selection, ordering, replay and ROB
-  exception propagation remain open.  `ZttLocalMem` remains only for the
+  denied/corrupt responses propagate to Ztt load/store exceptions, and the
+  XSAI PMPChecker failure outputs are wired into the engine.  An end-to-end
+  programmed-PMP test, guest-page-fault cause selection, ordering, replay and
+  ROB exception propagation remain open.  `ZttLocalMem` remains only for the
   verification-only local-memory tests.
 - Ztt decode, `ZttFU`, BJU3/ExeUnit, `Backend` and `MemBlock` are integrated.
   Functional issue-queue/ROB execution and a closed full-core SoC run are still
@@ -140,8 +141,9 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 - GPR operand read and `rd` writeback work through `ZttFU`/ExeUnit; full
   issue/writeback/ROB integration remains unverified.
 - Memory uses `ZttMemEngine` on the uncached TL path; TLB translation and
-  TLB/TL page/access fault propagation are implemented, while PMP/PMA
-  protection, ordering and replay remain.
+  TLB/TL page/access fault propagation are implemented, and the XSAI PMPChecker
+  failure response is wired into the engine, while end-to-end PMP/PMA
+  verification, ordering and replay remain.
 - Legacy matrix decode is replaced when `HasZtt` is set; legacy matrix CSRs are
   no longer decoded in Ztt mode.
 - Performance is measured at the FU, ExeUnit and TL/TLRAM boundaries; a
@@ -170,4 +172,6 @@ filter and the getGpa/PMP requestor offsets account for the extra requestor.
 port is connected to `ZttMemEngine`.  The engine turns TLB page/access faults
 and TL denied/corrupt responses into page/access-fault outputs; these are
 propagated through `ZttIssue`/`ZttFU` to the load/store exception vector.
-PMP/PMA protection and guest-page-fault cause selection are still not handled.
+The XSAI PMPChecker failure response is wired into `ZttMemEngine`; an
+end-to-end programmed-PMP test and guest-page-fault cause selection are still
+not handled.

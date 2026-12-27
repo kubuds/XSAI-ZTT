@@ -89,8 +89,9 @@ drives a 16-beat `mls.1r` load against a testbench model, and
 Limitations of this first endpoint:
 
 - The engine uses the uncached L2 path.  TLB translation and TLB/TL
-  page/access-fault propagation are integrated; PMP/PMA protection, replay and
-  ordering are not.  It is not a replacement for the scalar L1D/LSU path.
+  page/access-fault propagation are integrated and the XSAI PMPChecker failure
+  response is wired in; end-to-end PMP/PMA verification, replay and ordering
+  are not.  It is not a replacement for the scalar L1D/LSU path.
 - The full `XSCore`/SoC graph is not elaborated in a unit test; engine and
   backend integration are compile/elaboration tested separately.
 - The verification `ZttLocalMem` remains for the existing local-memory tests.
@@ -116,7 +117,8 @@ getGpa/PMP requestor offsets were widened for the extra requestor, and the old
 stream-prefetch reuse/`require` was removed.  This path is elaborated as part
 of the full `XSTop` SoC for both Ztt and no-Ztt configurations.  The engine
 reports TLB page/access faults and TL denied/corrupt responses; `ZttMem` aborts
-and `ZttFU` sets the corresponding load/store exception.  PMP/PMA checks,
+and `ZttFU` sets the corresponding load/store exception.  The XSAI PMPChecker
+failure response is wired into the engine; end-to-end PMP/PMA verification,
 guest-page-fault cause selection, ordering, replay and ROB semantics are not
 handled yet, and no full-core functional memory test has been run.  The
 default `ZttMemEngine()` still uses the physical address directly, so existing
