@@ -45,9 +45,10 @@ ROB integration described below.
   checks that load page/guest-page/access and store page/guest-page/access
   faults reach the ExeUnit exception vector.
 - `ZttPmpCheckerTest` exercises a real `PMPChecker` locked M-mode
-  no-permission entry; `ZttPmpEngineTest` feeds that denial into
-  `ZttMemEngine.pmpFail`; and `ZttPmpCsrTest` programs `pmpcfg0`/`pmpaddr0`
-  through the distributed CSR interface before checking the denial.
+  no-permission entry; `ZttPmpCsrTest` programs `pmpcfg0`/`pmpaddr0` through
+  the distributed CSR interface before checking the denial; and
+  `ZttPmpEngineTest` programs the PMP CSRs and drives the engine's PMP-failure
+  path from that real checker.
 - `XSTopNoZttElabTest` elaborates the full `XSTop` with `HasZtt` disabled to
   guard the non-Ztt DTLB width changes.
 - `ZttRobExceptionTest` drives `ExceptionGen` with a Ztt page-fault writeback

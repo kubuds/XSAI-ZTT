@@ -5,11 +5,12 @@ import chisel3.util._
 import chiseltest._
 import freechips.rocketchip.diplomacy.{AddressSet, BindingScope, LazyModule, LazyModuleImp}
 import freechips.rocketchip.tilelink.{TLBuffer, TLRAM}
+import freechips.rocketchip.rocket.CSRs
 import org.chipsalliance.cde.config.Parameters
 import org.scalatest.flatspec.AnyFlatSpec
 import top.ZttConfig
 import system.SoCParamsKey
-import xiangshan.backend.fu.{PMPChecker, ZttMemPort}
+import xiangshan.backend.fu.{PMP, PMPChecker, ZttMemPort}
 import xiangshan.cache.mmu.{TlbCmd, TlbRequestIO}
 import xiangshan.mem.ZttMemEngine
 
@@ -26,45 +27,29 @@ class ZttPmpEngineScope()(implicit p: Parameters) extends LazyModule with Bindin
 }
 
 class ZttPmpEngineScopeModule(outer: ZttPmpEngineScope) extends LazyModuleImp(outer) {
-  private val addrBits = p(SoCParamsKey).PAddrBits
   val io = IO(new Bundle {
     val mem = Flipped(new ZttMemPort)
     val tlb = new TlbRequestIO(nRespDups = 2)
+    val csrValid = Input(Bool())
+    val csrAddr = Input(UInt(12.W))
+    val csrData = Input(UInt(64.W))
   })
   val eng = outer.engine.module
   val _ = outer.ram.module
   val t = eng.tlb.get
+
+  val pmp = Module(new PMP())
+  pmp.io.distribute_csr.w.valid := io.csrValid
+  pmp.io.distribute_csr.w.bits.addr := io.csrAddr
+  pmp.io.distribute_csr.w.bits.data := io.csrData
 
   val checker = Module(new PMPChecker(lgMaxSize = 3, sameCycle = true))
   checker.io.check_env.keyIDen := false.B
   checker.io.check_env.cmode := false.B
   checker.io.check_env.mode := 3.U
   checker.io.check_env.debug := false.B
-  checker.io.check_env.pmp.foreach { e =>
-    e.cfg.l := false.B
-    e.cfg.c := false.B
-    e.cfg.atomic := false.B
-    e.cfg.a := 0.U
-    e.cfg.x := false.B
-    e.cfg.w := false.B
-    e.cfg.r := false.B
-    e.addr := 0.U
-    e.mask := 0.U
-  }
-  checker.io.check_env.pmp(0).cfg.l := true.B
-  checker.io.check_env.pmp(0).cfg.a := 3.U
-  checker.io.check_env.pmp(0).mask := Fill(addrBits, 1.U)
-  checker.io.check_env.pma.foreach { e =>
-    e.cfg.l := false.B
-    e.cfg.c := false.B
-    e.cfg.atomic := false.B
-    e.cfg.a := 0.U
-    e.cfg.x := false.B
-    e.cfg.w := false.B
-    e.cfg.r := false.B
-    e.addr := 0.U
-    e.mask := 0.U
-  }
+  checker.io.check_env.pmp := pmp.io.pmp
+  checker.io.check_env.pma := pmp.io.pma
 
   checker.io.req.valid := t.resp.valid
   checker.io.req.bits.apply(t.resp.bits.paddr(0))
@@ -95,13 +80,30 @@ class ZttPmpEngineTest extends AnyFlatSpec with ChiselScalatestTester {
     case XSCoreParamsKey => zttConfig(XSTileKey).head
   })
 
-  "ZttMemEngine" should "turn a real PMPChecker denial into an access fault" in {
+  "ZttMemEngine" should "turn a PMP CSR-programmed denial into an access fault" in {
     val scope = LazyModule(new ZttPmpEngineScope()(p))
     test(scope.module) { dut =>
       dut.io.mem.reqValid.poke(false.B)
       dut.io.tlb.req.ready.poke(true.B)
       dut.io.tlb.resp.valid.poke(false.B)
       dut.io.tlb.resp.bits.paddr(0).poke(0.U)
+      dut.io.csrValid.poke(false.B)
+
+      // Program pmpcfg0/pmpaddr0 so entry 0 is a locked M-mode NAPOT deny.
+      dut.io.csrAddr.poke(CSRs.pmpcfg0.U)
+      dut.io.csrData.poke(0x18.U)
+      dut.io.csrValid.poke(true.B)
+      dut.clock.step()
+      dut.io.csrAddr.poke(CSRs.pmpaddr0.U)
+      dut.io.csrData.poke(((BigInt(1) << 46) - 1).U)
+      dut.io.csrValid.poke(true.B)
+      dut.clock.step()
+      dut.io.csrAddr.poke(CSRs.pmpcfg0.U)
+      dut.io.csrData.poke(0x98.U)
+      dut.io.csrValid.poke(true.B)
+      dut.clock.step()
+      dut.io.csrValid.poke(false.B)
+      dut.clock.step()
 
       dut.io.mem.reqValid.poke(true.B)
       dut.io.mem.reqWrite.poke(false.B)

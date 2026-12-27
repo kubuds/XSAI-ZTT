@@ -101,7 +101,8 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
   `waitForward`/`blockBackward` serialization.  The real `PMPChecker` denial
   path is covered by `ZttPmpCheckerTest`, and `ZttPmpEngineTest` drives the
   engine's PMP-failure input from that real checker; `ZttPmpCsrTest` programs
-  the PMP CSRs and checks the denial.  A full-core PMP test, explicit replay
+  and checks the PMP CSRs, and `ZttPmpEngineTest` now programs the CSRs and
+  reaches the engine access-fault path.  A full-core PMP test, explicit replay
   semantics and a functional issue/ROB run remain open.
   `ZttLocalMem` remains only for the verification-only local-memory tests.
 - Ztt decode, `ZttFU`, BJU3/ExeUnit, `Backend` and `MemBlock` are integrated.

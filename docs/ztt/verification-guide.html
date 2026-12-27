@@ -504,11 +504,11 @@ XSAI 侧的完整 16 项 <code>ZttIntegrationTest</code> 运行约 55
 elaboration。 <code>ZttMemEngineTlbTest</code> 还检查 TLB
 page/guest-page/access fault 输出和注入的 PMP
 失败，<code>ZttPmpCheckerTest</code> 检查真实 <code>PMPChecker</code> 的
-locked M-mode no-permission 拒绝，<code>ZttPmpEngineTest</code>
-检查该真实拒绝经 <code>pmpFail</code> 到达 <code>ZttMemEngine</code>
-access fault，<code>ZttPmpCsrTest</code> 检查通过 distributed CSR 编程的
-<code>pmpcfg0</code>/<code>pmpaddr0</code>
-能拒绝访问，<code>ZttExeUnitMemPortTest</code> 检查 load
+locked M-mode no-permission 拒绝，<code>ZttPmpCsrTest</code> 检查通过
+distributed CSR 编程的 <code>pmpcfg0</code>/<code>pmpaddr0</code>
+能拒绝访问，<code>ZttPmpEngineTest</code> 通过 CSR 编程并检查
+该真实拒绝经 <code>pmpFail</code> 到达 <code>ZttMemEngine</code> access
+fault， <code>ZttExeUnitMemPortTest</code> 检查 load
 page/guest-page/access fault 和 store page/guest-page/access fault 到达
 ExeUnit exception vector， <code>ZttRobExceptionTest</code> 检查 Ztt
 page fault 通过 <code>ExceptionGen</code> writeback group 到达 ROB

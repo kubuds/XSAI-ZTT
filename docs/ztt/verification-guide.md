@@ -175,9 +175,10 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly $classes
   `ZttDifftestTopElabTest` 验证打开 Difftest 的完整 SoC elaboration。
   `ZttMemEngineTlbTest` 还检查 TLB page/guest-page/access fault 输出和注入的
   PMP 失败，`ZttPmpCheckerTest` 检查真实 `PMPChecker` 的 locked M-mode
-  no-permission 拒绝，`ZttPmpEngineTest` 检查该真实拒绝经 `pmpFail` 到达
-  `ZttMemEngine` access fault，`ZttPmpCsrTest` 检查通过 distributed CSR
-  编程的 `pmpcfg0`/`pmpaddr0` 能拒绝访问，`ZttExeUnitMemPortTest` 检查
+  no-permission 拒绝，`ZttPmpCsrTest` 检查通过 distributed CSR 编程的
+  `pmpcfg0`/`pmpaddr0` 能拒绝访问，`ZttPmpEngineTest` 通过 CSR 编程并检查
+  该真实拒绝经 `pmpFail` 到达 `ZttMemEngine` access fault，
+  `ZttExeUnitMemPortTest` 检查
   load page/guest-page/access fault 和 store page/guest-page/access fault 到达
   ExeUnit exception vector，
   `ZttRobExceptionTest` 检查 Ztt page fault 通过 `ExceptionGen` writeback
