@@ -90,16 +90,18 @@ Limitations of this first endpoint:
 
 - The engine uses the uncached L2 path.  TLB translation and TLB/TL
   page/access-fault propagation are integrated and the XSAI PMPChecker failure
-  response is wired in; end-to-end PMP/PMA verification, replay and ordering
-  are not.  It is not a replacement for the scalar L1D/LSU path.
+  response is wired in; end-to-end PMP/PMA verification and explicit replay are
+  not.  Ztt ordering is conservatively serialized at decode.  It is not a
+  replacement for the scalar L1D/LSU path.
 - The full `XSCore`/SoC graph is not elaborated in a unit test; engine and
   backend integration are compile/elaboration tested separately.
 - The verification `ZttLocalMem` remains for the existing local-memory tests.
 
 Remaining: move the engine onto the TLB/L1D data path (or add translation and
-fault handling in front), integrate load/store ordering, replay and exception
+fault handling in front), complete explicit replay and full issue/ROB exception
 semantics, replace the verification scratch memory, and rerun performance on
-the real path.
+the real path.  Ztt instructions are now conservatively ordered by decode-level
+`waitForward`/`blockBackward` serialization.
 
 
 ## TLB translation port
@@ -119,8 +121,9 @@ of the full `XSTop` SoC for both Ztt and no-Ztt configurations.  The engine
 reports TLB page/access faults and TL denied/corrupt responses; `ZttMem` aborts
 and `ZttFU` sets the corresponding load/store exception.  The XSAI PMPChecker
 failure response is wired into the engine; end-to-end PMP/PMA verification,
-ordering, replay and ROB semantics are not handled yet, and no full-core
-functional memory test has been run.  The
+explicit replay and full functional ROB semantics are not handled yet, and no
+full-core functional memory test has been run.  Ordering is conservatively
+enforced by decode-level `waitForward`/`blockBackward` serialization.  The
 default `ZttMemEngine()` still uses the physical address directly, so existing
 path tests remain unchanged.
 

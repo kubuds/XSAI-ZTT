@@ -367,8 +367,11 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest
 2. **DTLB 与异常语义**：已分配专用 Ztt DTLB requestor，并调整了加载 TLB、
    PTW filter、getGpa 和 PMP 端口偏移；`ZttConfig` 不再要求关闭 prefetcher。
    仍缺功能级全核访存回归和 PMP/PMA 端到端验证。
-3. **ordering/replay/ROB**：Ztt 异常信息已通过专用 writeback group 进入
-   `ExceptionGen`；Ztt memory 指令的 ordering、replay 和真实 ROB 语义仍未完成。
+3. **ordering/replay/ROB**：Ztt 指令现在通过 decode 级 `waitForward` 与
+   `blockBackward` 保守串行化，确保只在 ROB 为空时派发并阻塞后续派发；
+   这提供保守 ordering 并避免 Ztt 内部状态被推测回滚，但吞吐代价尚未测量。
+   Ztt 异常信息已通过专用 writeback group 进入 `ExceptionGen`；显式 replay
+   和真实 issue/ROB 全路径语义仍未验证。
 4. **真实 issue/ROB 执行**：ZttFU 没有经过真实的 issue queue/ROB 全路径
    功能验证。
 5. **完整核心仿真和性能**：`XSTop` 只通过 elaboration，未完成全核功能仿真

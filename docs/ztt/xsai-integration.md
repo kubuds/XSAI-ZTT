@@ -96,10 +96,11 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
   `backend.io.zttMem` to `memBlock.io.zttMem`.  With translation enabled it
   uses the dedicated DTLB requestor.  TLB page, guest-page and access faults
   plus TL denied/corrupt responses propagate to Ztt load/store exceptions, and
-  the XSAI PMPChecker failure outputs are wired into the engine.  An end-to-end
-  programmed-PMP test, ordering, replay and ROB exception propagation remain
-  open.  `ZttLocalMem` remains only for the verification-only local-memory
-  tests.
+  the XSAI PMPChecker failure outputs are wired into the engine.  Ztt
+  instructions are conservatively ordered by decode-level
+  `waitForward`/`blockBackward` serialization; an end-to-end programmed-PMP
+  test, explicit replay semantics and a functional issue/ROB run remain open.
+  `ZttLocalMem` remains only for the verification-only local-memory tests.
 - Ztt decode, `ZttFU`, BJU3/ExeUnit, `Backend` and `MemBlock` are integrated.
   Functional issue-queue/ROB execution and a closed full-core SoC run are still
   missing; Ztt exceptions are routed into `ExceptionGen` via a dedicated
@@ -135,7 +136,8 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 
 - 138 encodings decode to `FuType.ztt`/`IMM_ZTT`; done.
 - `ZttFU` is in BJU3, and ExeUnit/Backend elaboration plus direct ExeUnit
-  execution pass; a functional issue-queue/ROB run remains.
+  execution pass; Ztt decode sets `waitForward`/`blockBackward`, but a
+  functional issue-queue/ROB run remains.
 - Ownership, `Md`/`Ad` and the Ztt CSR window are implemented inside the Ztt
   state/CSR path, not the XSAI CSR unit; privilege/MS behavior and the
   functional ROB exception path remain.
@@ -145,7 +147,8 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 - Memory uses `ZttMemEngine` on the uncached TL path; TLB translation and
   TLB/TL page/access fault propagation are implemented, and the XSAI PMPChecker
   failure response is wired into the engine, while end-to-end PMP/PMA
-  verification, ordering and replay remain.
+  verification and explicit replay remain; Ztt ordering is conservatively
+  serialized at decode.
 - Legacy matrix decode is replaced when `HasZtt` is set; legacy matrix CSRs are
   no longer decoded in Ztt mode.
 - Performance is measured at the FU, ExeUnit and TL/TLRAM boundaries; a

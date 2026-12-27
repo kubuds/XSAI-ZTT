@@ -8,7 +8,10 @@ ROB integration described below.
 ## Implemented and verified
 
 - 138/138 v0.6 encodings are present in `ZttDecode` and mapped through the XSAI
-  `DecodeUnit` to `FuType.ztt`/`IMM_ZTT`.
+  `DecodeUnit` to `FuType.ztt`/`IMM_ZTT`.  Ztt instructions are decoded with
+  `waitForward` and `blockBackward`, so they dispatch only when the ROB is empty
+  and block younger dispatch until retirement.  This conservatively serializes
+  Ztt ordering and avoids speculative Ztt-state rollback, at a throughput cost.
 - `ZttFU` wraps the `ZttIssue`/`ZttCore` implementation and is installed in BJU3
   when `HasZtt` is set.  The full XSAI Backend elaborates with this FU.
 - Ownership, descriptors, `amestatus.UN`, the seven Ztt CSRs, capability CSR
@@ -58,7 +61,8 @@ ROB integration described below.
 - ExeUnit acceptance-to-completion for `ame.acquire`: 2 cycles after
   acceptance in both single-FU and Alu/Ztt multi-FU tests.
 - ZttFU-to-`TLRAM` 16-beat `mss.1r`/`mls.1r`: 99 cycles each.  This excludes
-  TLB, L2, cache and system-memory effects.
+  TLB, L2, cache and system-memory effects.  Full-core throughput under the
+  serializing Ztt dispatch policy has not been measured.
 
 ## Remaining/blocking work
 
@@ -74,8 +78,8 @@ ROB integration described below.
   are wired into `ZttMemEngine` and its engine-level failure path is tested.
   Ztt misaligned/page/guest-page/access exceptions are declared by `ZttCfg` and
   enter `ExceptionGen` through a dedicated Ztt writeback group; a functional
-  issue/ROB run, ordering/replay/ROB cancellation and an end-to-end
-  PMP/full-core test are still missing.
+  issue/ROB run, explicit replay semantics and an end-to-end PMP/full-core test
+  are still missing.
 - **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction
   when Ztt instructions execute with `mstatus.MS == 0`; the smoke test passes
   only after enabling `mstatus.MS`.  The XSAI decode stage now rejects Ztt when
@@ -84,9 +88,10 @@ ROB integration described below.
   modeled.
 - **Functional pipeline execution.**  There is no functional issue-queue/ROB
   test harness: tests exercise decode, ZttFU, ExeUnit, Backend elaboration and
-  the memory path separately.  Ztt exceptions now route through ExceptionGen's
-  Ztt writeback group, but the remaining integration still needs the Ztt FU to
-  be driven by the real issue/writeback/ROB path.
+  the memory path separately.  Ztt exceptions route through ExceptionGen's Ztt
+  writeback group and the decode-level ordering flags are tested, but the
+  remaining integration still needs the Ztt FU to be driven by the real
+  issue/writeback/ROB path.
 - **Full-core run.**  `XSCore`/`XSTile` still cannot be elaborated standalone,
   but the closed `XSTop` SoC now elaborates with `ZttConfig` in
   `ZttTopElabTest`.  That is elaboration only, not a functional full-core run.
