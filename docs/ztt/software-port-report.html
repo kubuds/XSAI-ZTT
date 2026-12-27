@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2026-12-27" />
+  <title>OpenBLAS 与 llama.cpp 的 AME Ztt v0.6 适配</title>
+  <style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">:root {
+--ink: #1c2430;
+--muted: #5d6877;
+--accent: #8a1f2b;
+--rule: #d6dce5;
+--code-bg: #f4f6f9;
+}
+html {
+color: var(--ink);
+background: #fff;
+}
+body {
+font-family: "Noto Serif CJK SC", "Source Han Serif SC", "STSong", serif;
+font-size: 10.5pt;
+line-height: 1.65;
+max-width: 980px;
+margin: 0 auto;
+padding: 28px 36px;
+}
+header#title-block-header {
+text-align: center;
+margin: 56mm 0 20mm;
+}
+h1.title {
+font-size: 27pt;
+line-height: 1.25;
+margin: 0 0 14px;
+color: var(--accent);
+border: 0;
+}
+p.subtitle {
+font-size: 17pt;
+color: var(--muted);
+margin: 0 0 22px;
+text-align: center;
+}
+header#title-block-header p.author,
+header#title-block-header p.date {
+font-size: 10.5pt;
+color: var(--muted);
+margin: 4px 0;
+text-align: center;
+}
+nav#TOC {
+margin: 22px 0 34px;
+page-break-after: always;
+}
+nav#TOC ul {
+list-style: none;
+padding-left: 1.2em;
+}
+nav#TOC > ul {
+padding-left: 0;
+}
+nav#TOC li {
+margin: 2px 0;
+}
+nav#TOC a {
+color: var(--ink);
+text-decoration: none;
+}
+h1, h2, h3, h4 {
+font-family: "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+line-height: 1.35;
+color: #18222f;
+}
+h1 {
+font-size: 19pt;
+border-bottom: 1.5px solid var(--accent);
+padding-bottom: 6px;
+margin: 34px 0 20px;
+page-break-before: auto;
+page-break-after: avoid;
+}
+h2 {
+font-size: 14.5pt;
+margin-top: 26px;
+}
+h3 {
+font-size: 12pt;
+margin-top: 20px;
+}
+p {
+margin: 0.55em 0;
+text-align: justify;
+}
+a {
+color: #0b5ea8;
+text-decoration: none;
+}
+code, pre, kbd {
+font-family: "Noto Sans Mono CJK SC", "DejaVu Sans Mono", monospace;
+}
+code {
+font-size: 9pt;
+background: var(--code-bg);
+padding: 0.08em 0.28em;
+border-radius: 3px;
+}
+pre {
+background: var(--code-bg);
+border: 1px solid var(--rule);
+border-left: 3px solid var(--accent);
+padding: 10px 12px;
+line-height: 1.5;
+font-size: 8.6pt;
+white-space: pre-wrap;
+word-break: break-word;
+overflow-wrap: anywhere;
+}
+pre code {
+background: transparent;
+padding: 0;
+font-size: inherit;
+}
+table {
+border-collapse: collapse;
+width: 100%;
+margin: 14px 0 18px;
+font-size: 9.2pt;
+page-break-inside: auto;
+}
+thead {
+background: #eef1f6;
+}
+th, td {
+border: 1px solid var(--rule);
+padding: 5px 7px;
+vertical-align: top;
+text-align: left;
+}
+tr {
+page-break-inside: avoid;
+}
+blockquote {
+margin: 12px 0;
+padding: 4px 14px;
+border-left: 3px solid var(--rule);
+color: var(--muted);
+}
+ul, ol {
+margin: 0.5em 0 0.7em 1.6em;
+}
+li {
+margin: 0.22em 0;
+}
+hr {
+border: 0;
+border-top: 1px solid var(--rule);
+margin: 22px 0;
+}
+@page {
+size: A4;
+margin: 18mm 16mm 20mm;
+@bottom-center {
+content: counter(page);
+font-family: "Noto Sans CJK SC", sans-serif;
+font-size: 8.5pt;
+color: #748090;
+}
+}
+@media print {
+body {
+max-width: none;
+padding: 0;
+font-size: 10pt;
+}
+header#title-block-header {
+margin-top: 55mm;
+page-break-after: always;
+}
+nav#TOC {
+page-break-after: always;
+}
+a {
+color: var(--ink);
+}
+}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">OpenBLAS 与 llama.cpp 的 AME Ztt v0.6 适配</h1>
+<p class="subtitle">原型移植报告</p>
+<p class="date">2026-12-27</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<h2 id="toc-title">目录</h2>
+<ul>
+<li><a href="#摘要" id="toc-摘要">1. 摘要</a>
+<ul>
+<li><a href="#交付结果" id="toc-交付结果">1.1 交付结果</a></li>
+</ul></li>
+<li><a href="#软件源与工具链" id="toc-软件源与工具链">2.
+软件源与工具链</a>
+<ul>
+<li><a href="#下载的开源仓库" id="toc-下载的开源仓库">2.1
+下载的开源仓库</a></li>
+<li><a href="#编译和运行环境" id="toc-编译和运行环境">2.2
+编译和运行环境</a></li>
+</ul></li>
+<li><a href="#ztt-实现" id="toc-ztt-实现">3. Ztt 实现</a>
+<ul>
+<li><a href="#x4-fp32-microkernel" id="toc-x4-fp32-microkernel">3.1 4x4
+FP32 microkernel</a></li>
+<li><a href="#通用包装" id="toc-通用包装">3.2 通用包装</a></li>
+</ul></li>
+<li><a href="#openblas-适配" id="toc-openblas-适配">4. OpenBLAS 适配</a>
+<ul>
+<li><a href="#修改范围" id="toc-修改范围">4.1 修改范围</a></li>
+<li><a href="#构建与验证" id="toc-构建与验证">4.2 构建与验证</a></li>
+</ul></li>
+<li><a href="#llama.cpp-ggml-适配" id="toc-llama.cpp-ggml-适配">5.
+llama.cpp / ggml 适配</a>
+<ul>
+<li><a href="#修改范围-1" id="toc-修改范围-1">5.1 修改范围</a></li>
+<li><a href="#构建与验证-1" id="toc-构建与验证-1">5.2
+构建与验证</a></li>
+</ul></li>
+<li><a href="#复现命令摘要" id="toc-复现命令摘要">6.
+复现命令摘要</a></li>
+<li><a href="#结论与后续工作" id="toc-结论与后续工作">7.
+结论与后续工作</a></li>
+</ul>
+</nav>
+<h1 id="摘要">1. 摘要</h1>
+<p>本报告记录将 AME Ztt v0.6 的 4x4 FP32 矩阵乘能力接入 OpenBLAS 和
+llama.cpp 的软件层工作。两者都使用同一个 Ztt 4x4 FP32
+microkernel，并分别在各自的矩阵乘入口增加了可选的 Ztt 路径：</p>
+<ul>
+<li>OpenBLAS：<code>cblas_sgemm</code> 的单精度路径，覆盖 CBLAS 的
+row/col-major、 transpose、alpha/beta 语义；</li>
+<li>llama.cpp/ggml：<code>ggml_compute_forward_mul_mat</code> 的 FP32
+二维、 单线程、连续内存路径。</li>
+</ul>
+<p>这是<strong>原型级功能移植</strong>，不是完整的性能优化版本。当前实现优先验证
+数据布局、指令调用、类型设置、异常无关的正确性，以及 Ztt 路径在
+硬件/模拟器上是否真的执行。完整类型支持、全线程支持、量化 kernel
+和全模型推理性能还不在这份报告的完成范围内。</p>
+<h2 id="交付结果">1.1 交付结果</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>项目</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Ztt microkernel</td>
+<td>4x4 FP32 <code>C += A * B</code>，通过 QEMU AME 验证</td>
+</tr>
+<tr class="even">
+<td>通用 Ztt sgemm 包装</td>
+<td>CBLAS 风格 order/transpose/alpha/beta，8400
+个大小/布局/标量组合</td>
+</tr>
+<tr class="odd">
+<td>OpenBLAS Ztt CBLAS sgemm</td>
+<td>8400 个组合，0 failure；未开启 Ztt 的 QEMU 下触发 illegal
+instruction</td>
+</tr>
+<tr class="even">
+<td>llama.cpp ggml FP32 mul_mat</td>
+<td>2D 单线程 199/199 通过；全部 F32 MUL_MAT 521/521 通过</td>
+</tr>
+<tr class="odd">
+<td>复现材料</td>
+<td>源补丁、独立测试、构建命令和本报告</td>
+</tr>
+</tbody>
+</table>
+<h1 id="软件源与工具链">2. 软件源与工具链</h1>
+<h2 id="下载的开源仓库">2.1 下载的开源仓库</h2>
+<p>本工作从 GitHub codeload 下载并解压了两个仓库的当前开发分支：</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>仓库</th>
+<th>分支/提交</th>
+<th>版本信息</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>OpenMathLib/OpenBLAS</code></td>
+<td><code>develop</code>, commit
+<code>72195b1b288d3ec8fad0caa6d970bdbf16d549a4</code></td>
+<td>0.3.34.dev</td>
+</tr>
+<tr class="even">
+<td><code>ggml-org/llama.cpp</code></td>
+<td><code>master</code>, commit
+<code>a7309679fed956cbe27856a5e013835b8c658db5</code></td>
+<td>llama.cpp 1.2.0-dev, ggml 1.3.0</td>
+</tr>
+</tbody>
+</table>
+<p>下载文件：</p>
+<ul>
+<li><code>OpenBLAS.tar.gz</code> SHA-256：
+<code>18274656bd7a3248919f665e86ec19504367f5a68d5fd2608d79c6945a843370</code></li>
+<li><code>llama.cpp.tar.gz</code> SHA-256：
+<code>8571294573368625ca1bf7918edb6918d9f3cea8fe0a561422870726bef4dc33</code></li>
+</ul>
+<p>源码位于：</p>
+<pre class="text"><code>xiangshan-ame/sources/OpenBLAS
+xiangshan-ame/sources/llama.cpp</code></pre>
+<h2 id="编译和运行环境">2.2 编译和运行环境</h2>
+<table>
+<thead>
+<tr class="header">
+<th>组件</th>
+<th>版本</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>RuyiSDK 包管理器</td>
+<td>0.55.0</td>
+</tr>
+<tr class="even">
+<td>RISC-V Linux GCC/G++</td>
+<td><code>gnu-upstream 0.20260201.0</code>, GCC 15.2.0</td>
+</tr>
+<tr class="odd">
+<td>QEMU AME</td>
+<td><code>qemu-user-riscv-ame 11.1.0-ruyi.20261016</code></td>
+</tr>
+<tr class="even">
+<td>目标 ABI</td>
+<td>RV64, LP64D</td>
+</tr>
+<tr class="odd">
+<td>Ztt 实现</td>
+<td>QEMU AME v0.6</td>
+</tr>
+</tbody>
+</table>
+<p>QEMU 用户态默认的 Ztt 几何是 <code>N=128</code>, <code>UDS=64</code>,
+<code>M=32</code>, <code>Acc=16</code>。 本次移植的 microkernel
+和测试使用与 XSAI 原型一致的较小配置：</p>
+<pre class="text"><code>N=4, UDS=32, M=16, Acc=4, FP32</code></pre>
+<p>因此完整 QEMU 命令必须显式给出：</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="va">QEMU_CPU</span><span class="op">=</span><span class="st">&#39;rv64,v=true,zfh=true,zvfh=true,zicbop=true,zihintpause=true,x-ztt=true,amenlen=4,ameudsz=32,ame-num-mregs=16,ame-num-accregs=4&#39;</span></span></code></pre></div>
+<p>其中
+<code>amenlen</code>、<code>ameudsz</code>、<code>ame-num-mregs</code>、<code>ame-num-accregs</code>
+是 QEMU CPU 属性。QEMU 用户态会使能 AME 执行所需的
+<code>mstatus.MS</code>；真实操作系统 仍需负责 MS 状态预置和 AME
+上下文保存/恢复。</p>
+<h1 id="ztt-实现">3. Ztt 实现</h1>
+<h2 id="x4-fp32-microkernel">3.1 4x4 FP32 microkernel</h2>
+<p>microkernel 计算：</p>
+<pre class="text"><code>C[4x4] += A[4x4] * B[4x4]</code></pre>
+<p>其中 A、B、C 是行主序、连续的 FP32 4x4 块。它使用 M0、M1、M3 保存输入
+块，M2 保存结果，Acc0 做累加，执行序列等价于：</p>
+<ol type="1">
+<li><code>ame.acquire</code> 获取 AME 后端；</li>
+<li>用 FP32 描述符对 M0、M1、M2、M3 和 Acc0 设置类型；</li>
+<li><code>mls.rm</code> 把 A、B、C 行主序装入 M0、M1、M3；</li>
+<li><code>mmov.a.m</code> 把 C 装入 Acc0；</li>
+<li><code>mmulacc.2d</code> 执行 Acc0 += M0 * M1；</li>
+<li><code>mmov.m.a</code> 把 Acc0 写回 M2，再用 <code>mss.rm</code> 写出
+C；</li>
+<li><code>ame.release</code> 释放 AME 后端。</li>
+</ol>
+<p>指令字直接使用 Ztt v0.6 位域编码，不依赖汇编器认识 Ztt 助记符。 FP32
+描述符为 <code>0x20300120</code>。使用的 M 寄存器为 M0-M3，因此要求实现
+至少提供 4 个 M 寄存器和 1 个 Acc 寄存器；当前测试配置为
+M=16、Acc=4。</p>
+<h2 id="通用包装">3.2 通用包装</h2>
+<p><code>ztt_sgemm_f32</code> 接受 CBLAS 风格的参数：</p>
+<pre class="text"><code>C = alpha * op(A) * op(B) + beta * C</code></pre>
+<p>它按 4x4 输出块遍历，对每个 k 块把 A/B 的 4x4 块打包到连续的临时
+row-major 数组，再调用 microkernel。支持：</p>
+<ul>
+<li>CBLAS row-major 和 column-major；</li>
+<li><code>NoTrans</code> 和 <code>Trans</code>；</li>
+<li>任意 <code>m</code>, <code>n</code>, <code>k</code>（超出 4
+的边界用零填充）；</li>
+<li><code>alpha</code>、<code>beta</code>，包括 <code>alpha == 0</code>
+或 <code>k == 0</code> 的 BLAS 快捷路径。</li>
+</ul>
+<p>打包和 4x4 分块是功能优先的实现，尚未做 OpenBLAS/ggml 级性能优化。
+microkernel 每次调用都会执行 acquire/release 和类型设置；这是当前
+最明显的优化机会。</p>
+<h1 id="openblas-适配">4. OpenBLAS 适配</h1>
+<h2 id="修改范围">4.1 修改范围</h2>
+<p>新增：</p>
+<ul>
+<li><code>interface/ztt_sgemm.h</code>：microkernel、通用包装和指令常量。</li>
+</ul>
+<p>修改：</p>
+<ul>
+<li><code>interface/gemm.c</code>：在 <code>cblas_sgemm</code>
+参数校验完成后，当
+<code>ZTT_GEMM</code>、RISC-V、CBLAS、单精度、实数构建条件满足时，调用
+<code>ztt_sgemm_f32</code> 并返回；</li>
+<li><code>Makefile.riscv64</code>：<code>ZTT=1</code> 时给
+<code>CCOMMON_OPT</code> 增加 <code>-DZTT_GEMM</code>。</li>
+</ul>
+<p>补丁位于：</p>
+<pre class="text"><code>docs/ztt/software/openblas-ztt.patch</code></pre>
+<h2 id="构建与验证">4.2 构建与验证</h2>
+<p>以 <code>ZTT=1</code> 构建静态 BLAS：</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> xiangshan-ame/sources/OpenBLAS</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> <span class="at">-j8</span> TARGET=RISCV64_GENERIC <span class="dt">\</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  CC=/path/to/riscv64-unknown-linux-gnu-gcc <span class="dt">\</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  HOSTCC=gcc NOFORTRAN=1 NO_LAPACK=1 NO_SHARED=1 <span class="dt">\</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  USE_OPENMP=0 USE_THREAD=0 ZTT=1</span></code></pre></div>
+<p>测试使用 <code>test_openblas_sgemm.c</code>，比较 8400 个
+order/transpose/m/n/k/alpha/beta 组合与独立的 double 参考值：</p>
+<pre class="text"><code>cases=8400 failures=0</code></pre>
+<p>在同样的二进制上使用 <code>-cpu rv64</code>（没有
+<code>x-ztt</code>）运行时，结果以 <code>Illegal instruction</code>
+结束，证明 8400 个测试路径确实进入了 Ztt <code>cblas_sgemm</code>
+分支，而不是回退到原有 OpenBLAS kernel。</p>
+<p>当前 OpenBLAS 适配覆盖：</p>
+<ul>
+<li><code>cblas_sgemm</code> 的实数单精度；</li>
+<li>CBLAS row/column-major 和 transpose；</li>
+<li>任意 <code>m/n/k</code> 与 alpha/beta。</li>
+</ul>
+<p>尚未覆盖：</p>
+<ul>
+<li>Fortran <code>sgemm_</code> 入口；</li>
+<li><code>cblas_sgemm_batch</code> 等批量接口；</li>
+<li>double/complex/BF16 等数据类型；</li>
+<li>性能调优和硬件周期测量。</li>
+</ul>
+<h1 id="llama.cpp-ggml-适配">5. llama.cpp / ggml 适配</h1>
+<h2 id="修改范围-1">5.1 修改范围</h2>
+<p>新增：</p>
+<ul>
+<li><code>ggml/src/ggml-cpu/ztt_sgemm.h</code>：与 OpenBLAS 相同的 Ztt
+microkernel 和通用包装。</li>
+</ul>
+<p>修改：</p>
+<ul>
+<li><code>ggml/CMakeLists.txt</code>：新增 <code>GGML_ZTT</code>
+选项；</li>
+<li><code>ggml/src/ggml-cpu/CMakeLists.txt</code>：<code>GGML_ZTT=ON</code>
+时添加 <code>GGML_ZTT</code> 编译定义；</li>
+<li><code>ggml/src/ggml-cpu/ggml-cpu.c</code>：在
+<code>ggml_compute_forward_mul_mat</code> 中增加 Ztt 路径，条件满足时：
+<ul>
+<li><code>src0</code>、<code>src1</code>、<code>dst</code> 都为
+F32；</li>
+<li><code>src0</code>、<code>src1</code>、<code>dst</code>
+都是二维（batch 维为 1）；</li>
+<li>内存布局为连续的 K×M、K×N、M×N；</li>
+<li>单线程（<code>params-&gt;nth == 1</code>）且不使用 reference；</li>
+<li>不是 Hadamard hint。</li>
+</ul></li>
+</ul>
+<p>Ztt 路径把 ggml 的 <code>dst = src0^T * src1</code> 映射为
+column-major、<code>TransA=Trans</code>、<code>TransB=NoTrans</code> 的
+<code>ztt_sgemm_f32</code> 调用，然后照常执行
+<code>mul_mat_scale</code>。</p>
+<p>补丁位于：</p>
+<pre class="text"><code>docs/ztt/software/llama-cpp-ztt.patch</code></pre>
+<h2 id="构建与验证-1">5.2 构建与验证</h2>
+<p>构建：</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cmake</span> <span class="at">-S</span> . <span class="at">-B</span> build-rv64-ztt <span class="at">-G</span> Ninja <span class="dt">\</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-DCMAKE_SYSTEM_NAME</span><span class="op">=</span>Linux <span class="at">-DCMAKE_SYSTEM_PROCESSOR</span><span class="op">=</span>riscv64 <span class="dt">\</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">-DCMAKE_C_COMPILER</span><span class="op">=</span>/path/to/riscv64-unknown-linux-gnu-gcc <span class="dt">\</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">-DCMAKE_CXX_COMPILER</span><span class="op">=</span>/path/to/riscv64-unknown-linux-gnu-g++ <span class="dt">\</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">-DCMAKE_AR</span><span class="op">=</span>/path/to/riscv64-unknown-linux-gnu-ar <span class="dt">\</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">-DCMAKE_RANLIB</span><span class="op">=</span>/path/to/riscv64-unknown-linux-gnu-ranlib <span class="dt">\</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">-DGGML_NATIVE</span><span class="op">=</span>OFF <span class="at">-DGGML_CPU</span><span class="op">=</span>ON <span class="at">-DGGML_ZTT</span><span class="op">=</span>ON <span class="dt">\</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">-DGGML_BACKEND_DL</span><span class="op">=</span>OFF <span class="at">-DGGML_OPENMP</span><span class="op">=</span>OFF <span class="at">-DBUILD_SHARED_LIBS</span><span class="op">=</span>OFF <span class="dt">\</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">-DLLAMA_CURL</span><span class="op">=</span>OFF <span class="at">-DLLAMA_BUILD_TESTS</span><span class="op">=</span>ON <span class="dt">\</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">-DLLAMA_BUILD_EXAMPLES</span><span class="op">=</span>OFF <span class="at">-DLLAMA_BUILD_SERVER</span><span class="op">=</span>OFF</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="fu">cmake</span> <span class="at">--build</span> build-rv64-ztt <span class="at">--target</span> test-backend-ops <span class="at">-j8</span></span></code></pre></div>
+<p><code>test-backend-ops</code> 默认会按宿主核数设置 CPU
+后端线程数。为了确保 单线程 Ztt 路径被激活，测试时设置：</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="va">TEST_ARG_HARDWARE_CONCURRENCY</span><span class="op">=</span>2</span></code></pre></div>
+<p>这会让测试框架把 CPU backend 线程数设为 1。二维、连续、F32 的过滤
+测试：</p>
+<pre class="text"><code>MUL_MAT(type_a=f32,type_b=f32,...,bs=[1,1],nr=[1,1],per=[0,1,2,3],...)
+199/199 tests passed</code></pre>
+<p>同样条件下移除 <code>x-ztt</code> 后运行，测试以
+<code>Illegal instruction</code> 结束，说明 这 199 个二维 F32
+用例确实走了 Ztt 分支。关闭过滤、运行全部 F32 MUL_MAT 用例时为：</p>
+<pre class="text"><code>521/521 tests passed</code></pre>
+<p>其中不满足二维/单线程条件的用例按原路径回退。</p>
+<p>当前 llama.cpp 适配覆盖：</p>
+<ul>
+<li><code>GGML_TYPE_F32</code> 的二维矩阵乘；</li>
+<li><code>bs=[1,1]</code>、<code>nr=[1,1]</code>、连续布局；</li>
+<li>单线程；</li>
+<li>backend 正确性测试。</li>
+</ul>
+<p>尚未覆盖：</p>
+<ul>
+<li>F16、BF16、量化类型；</li>
+<li>3D/4D batch 和广播；</li>
+<li>多线程；</li>
+<li>真实 LLM 全模型推理；</li>
+<li>性能评估。</li>
+</ul>
+<h1 id="复现命令摘要">6. 复现命令摘要</h1>
+<p>将补丁应用到已下载的开源仓库：</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> xiangshan-ame/sources/OpenBLAS</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">patch</span> <span class="at">-p1</span> <span class="op">&lt;</span> ../../xsai-ztt/docs/ztt/software/openblas-ztt.patch</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ../llama.cpp</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="fu">patch</span> <span class="at">-p1</span> <span class="op">&lt;</span> ../../xsai-ztt/docs/ztt/software/llama-cpp-ztt.patch</span></code></pre></div>
+<p>按第 4、5 节构建。QEMU 运行 OpenBLAS 测试时为静态二进制，可直接：</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="ex">qemu-riscv64</span> <span class="at">-cpu</span> <span class="st">&quot;</span><span class="va">$QEMU_CPU</span><span class="st">&quot;</span> /tmp/test_openblas_sgemm.elf</span></code></pre></div>
+<p>QEMU 运行 llama.cpp 构建的动态测试时需要指向 RuyiSDK sysroot，并在
+目标环境中设置库搜索路径：</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="ex">qemu-riscv64</span> <span class="dt">\</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-L</span> /path/to/gnu-upstream/riscv64-unknown-linux-gnu/sysroot <span class="dt">\</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">-E</span> LD_LIBRARY_PATH=/lib:/usr/lib:/usr/lib64/lp64d <span class="dt">\</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">-cpu</span> <span class="st">&quot;</span><span class="va">$QEMU_CPU</span><span class="st">&quot;</span> <span class="dt">\</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>  build-rv64-ztt/bin/test-backend-ops <span class="at">-b</span> CPU <span class="at">-o</span> MUL_MAT <span class="dt">\</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">-p</span> <span class="st">&#39;type_a=f32,type_b=f32.*bs=\[1,1\],nr=\[1,1\]&#39;</span></span></code></pre></div>
+<h1 id="结论与后续工作">7. 结论与后续工作</h1>
+<p>这次工作证明了两点：</p>
+<ol type="1">
+<li>Ztt v0.6 的 4x4 FP32 矩阵乘在 QEMU AME 上可以正确完成 CBLAS 风格的
+GEMM，8400 个布局和标量组合全部通过；</li>
+<li>OpenBLAS 和 llama.cpp 都加入了真实可执行的 Ztt 路径，而不是只
+放入未调用的示例代码；移除 Ztt 后分别触发 illegal instruction。</li>
+</ol>
+<p>但要成为可用的生产级移植，还需要：</p>
+<ul>
+<li>用更高效的寄存器/类型状态生命周期减少重复 acquire/release；</li>
+<li>在 OpenBLAS 内实现更完整的 BLAS Level-3 内核和 Fortran 入口；</li>
+<li>在 llama.cpp 增加 F16/BF16/量化、batch 维和多线程路径；</li>
+<li>在目标硬件或周期级模拟器上评估性能，QEMU TCG 结果不能作为性能
+结论；</li>
+<li>在真实操作系统上下文切换中保存/恢复 AME 状态；</li>
+<li>进行上游许可证和代码审查。</li>
+</ul>
+<p>本报告和补丁只代表当前已验证的原型范围。未覆盖的类型、线程模型和 完整
+LLM 推理不能视为已经完成。</p>
+</body>
+</html>
