@@ -28,6 +28,16 @@ class ZttDecodeAllTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "DecodeUnit" should "reject Ztt instructions when mstatus.MS is off" in {
+    test(new DecodeUnit()) { dut =>
+      dut.io.fromCSR.illegalInst.msIsOff.poke(true.B)
+      ZttDecode.entries.take(8).foreach { e =>
+        dut.io.enq.ctrlFlow.instr.poke(e.value.U)
+        dut.io.deq.decodedInst.exceptionVec(ExceptionNO.illegalInstr).expect(true.B)
+      }
+    }
+  }
+
   "DecodeUnit" should "route the full Ztt CSR window" in {
     val addrs = Seq(0x800, 0xCC0, 0xCC1, 0xCC2, 0xCC3, 0xCC4, 0xCC5)
     val funct3 = Seq(1, 2, 3, 5, 6, 7)

@@ -51,8 +51,10 @@ ROB integration described below.
   require a cross-cutting change.
 - **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction
   when Ztt instructions execute with `mstatus.MS == 0`; the smoke test passes
-  only after enabling `mstatus.MS`.  The current XSAI Ztt integration does not
-  yet model the Ztt-enabled/disabled/clean/dirty state in `mstatus`.
+  only after enabling `mstatus.MS`.  The XSAI decode stage now rejects Ztt when
+  the CSR-provided `msIsOff` condition is true, and this is tested.  Updating
+  `mstatus.MS` to the clean/dirty states on Ztt state changes is still not
+  modeled.
 - **Functional pipeline execution.**  There is no functional issue-queue/ROB
   test harness: tests exercise decode, ZttFU, ExeUnit, Backend elaboration and
   the memory path separately.  The remaining integration needs the Ztt FU to be
