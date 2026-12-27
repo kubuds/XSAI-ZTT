@@ -71,8 +71,8 @@ The XSAI decode stage now rejects Ztt instructions through the CSR-provided
 `msIsOff` signal (tested in `ZttDecodeAllTest`).  A conservative dirty path for
 `mstatus.MS` is also enabled: the ROB `dirtyMs` field exists under `HasZtt`, and
 `MstatusModule` marks `mstatus.MS` Dirty when a `FuType.ztt` instruction
-commits.  This has only been checked through Backend elaboration, not a direct
-behavioral test.
+commits.  `ZttMstatusDirtyTest` checks the Initial-to-Dirty transition at the
+`MstatusModule` level; the full ROB commit path has still only been elaborated.
 
 ## Remaining full-core simulator blocker
 
