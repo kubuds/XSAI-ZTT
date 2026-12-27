@@ -32,7 +32,7 @@ toc-title: "目录"
 |---|---|
 | v0.6 指令编码 | 138/138 条进入 XSAI decode |
 | 独立 Ztt 测试 | 最近一次完整运行 62/62；当前工作树重新运行了受影响模块 |
-| XSAI Ztt 集成测试 | 共 69 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
+| XSAI Ztt 集成测试 | 共 71 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
 | 完整 `XSTop` SoC elaboration | 通过（CHIRRTL 目标；Ztt 与无 Ztt 两种配置） |
 | `Backend` elaboration | 通过 |
 | AME_spike 独立模拟器 | 构建成功，11 个单元测试程序退出码 0，最小 Ztt 程序通过 |
@@ -165,7 +165,8 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly $classes
   `ZttScatterIntegrationTest`、`ZttConvIntegrationTest`、
   `ZttMemEngineTlbTest`、`ZttMstatusDirtyTest`、
   `XSTopNoZttElabTest` 等。`XSTopNoZttElabTest` 是不启用 Ztt 的完整 SoC
-  elaboration 回归。
+  elaboration 回归。`ZttMemEngineTlbTest` 还检查 TLB page/access fault 输出，
+  `ZttExeUnitMemPortTest` 检查 page fault 到达 ExeUnit exception vector。
 
 ## 5.3 测试执行后端
 
@@ -341,12 +342,12 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest
 
 当前原型尚未完成下列生产级能力，因此验证时不应把这些项目当作已通过：
 
-1. **虚拟内存异常语义**：当前只实现可选 TLB 翻译和 stub-TLB 测试；
-   PMP/PMA、page fault、access fault 和异常传播尚未完成。
+1. **虚拟内存异常语义**：已支持可选 TLB 翻译、TLB page/access fault 以及
+   TL denied/corrupt 到 Ztt load/store exception vector 的传播；但 PMP/PMA
+   检查、guest page fault 的独立 cause 选择尚未完成。
 2. **DTLB 与异常语义**：已分配专用 Ztt DTLB requestor，并调整了加载 TLB、
    PTW filter、getGpa 和 PMP 端口偏移；`ZttConfig` 不再要求关闭 prefetcher。
-   PMP/PMA、TLB 异常、page fault、access fault 的传播仍未完成，也尚缺
-   功能级全核访存回归。
+   仍缺功能级全核访存回归和 PMP/PMA 传播。
 3. **ordering/replay/ROB**：Ztt memory 指令的 ordering、replay 和 ROB
    异常回传尚未完成。
 4. **真实 issue/ROB 执行**：ZttFU 没有经过真实的 issue queue/ROB 全路径

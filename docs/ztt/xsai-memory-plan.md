@@ -88,9 +88,9 @@ drives a 16-beat `mls.1r` load against a testbench model, and
 
 Limitations of this first endpoint:
 
-- The engine uses the uncached L2 path with the provided address directly.
-  Virtual-to-physical translation, PMP/access faults, replay and ordering are
-  not yet integrated; it is not a replacement for the scalar L1D/LSU path.
+- The engine uses the uncached L2 path.  TLB translation and TLB/TL
+  page/access-fault propagation are integrated; PMP/PMA protection, replay and
+  ordering are not.  It is not a replacement for the scalar L1D/LSU path.
 - The full `XSCore`/SoC graph is not elaborated in a unit test; engine and
   backend integration are compile/elaboration tested separately.
 - The verification `ZttLocalMem` remains for the existing local-memory tests.
@@ -114,9 +114,11 @@ The port is now connected inside MemBlock to a dedicated Ztt DTLB requestor
 allocated when `HasZtt` is set.  The load TLB width, PTW load filter and the
 getGpa/PMP requestor offsets were widened for the extra requestor, and the old
 stream-prefetch reuse/`require` was removed.  This path is elaborated as part
-of the full `XSTop` SoC for both Ztt and no-Ztt configurations.  PMP/PMA
-checks, TLB exceptions, access faults, ordering, replay and ROB semantics are
-not handled yet, and no full-core functional memory test has been run.  The
+of the full `XSTop` SoC for both Ztt and no-Ztt configurations.  The engine
+reports TLB page/access faults and TL denied/corrupt responses; `ZttMem` aborts
+and `ZttFU` sets the corresponding load/store exception.  PMP/PMA checks,
+guest-page-fault cause selection, ordering, replay and ROB semantics are not
+handled yet, and no full-core functional memory test has been run.  The
 default `ZttMemEngine()` still uses the physical address directly, so existing
 path tests remain unchanged.
 
