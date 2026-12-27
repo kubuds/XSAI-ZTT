@@ -49,14 +49,22 @@ ROB integration described below.
   propagation, load/store ordering, replay and ROB cancellation.  The DTLB
   requestor count and its PTW/PMP/replace plumbing are fixed in MemBlock and
   require a cross-cutting change.
+- **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction
+  when Ztt instructions execute with `mstatus.MS == 0`; the smoke test passes
+  only after enabling `mstatus.MS`.  The current XSAI Ztt integration does not
+  yet model the Ztt-enabled/disabled/clean/dirty state in `mstatus`.
 - **Functional pipeline execution.**  There is no functional issue-queue/ROB
   test harness: tests exercise decode, ZttFU, ExeUnit, Backend elaboration and
   the memory path separately.  The remaining integration needs the Ztt FU to be
   driven by the real issue/writeback/ROB path.
 - **Closed full-core run.**  `XSCore`/`XSTile` cannot be elaborated standalone;
-  their Diplomacy graph needs the L2/SoC managers and interrupt sources.  There
-  is also no runnable full-core simulation environment in this workspace: the
-  NEMU/Spike shared libraries under `ready-to-run` are 0-byte placeholders.
+  their Diplomacy graph needs the L2/SoC managers and interrupt sources.  A
+  standalone AME_spike simulator is now built (see
+  `docs/ztt/amespike-simulator.md`), but there is still no compatible
+  `riscv64-spike-so` for the XSAI DiffTest `ref_state_t`/v2 ABI; the existing
+  DiffTest adapter does not compile against AME_spike.  The NEMU/Spike shared
+  libraries under `ready-to-run` remain 0-byte placeholders for the full-core
+  harness.
 - **Final performance.**  Full issue/ROB/cache/TLB latency has not been
   measured; current numbers are FU/ExeUnit/TL-path estimates.
 - **Verification memory.**  `ZttLocalMem` remains a verification-only scratch
