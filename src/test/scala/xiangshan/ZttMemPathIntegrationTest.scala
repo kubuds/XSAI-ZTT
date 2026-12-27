@@ -35,6 +35,7 @@ class ZttMemPathScopeModule(outer: ZttMemPathScope) extends LazyModuleImp(outer)
   val fu = Module(new ZttFU(outer.cfg).suggestName("ztt-path"))
   val eng = outer.engine.module
   val _ = outer.ram.module
+  eng.pmpFail := false.B
   fu.io.flush.valid := false.B
   fu.io.flush.bits := 0.U.asTypeOf(fu.io.flush.bits)
   fu.io.in <> io.in

@@ -34,6 +34,7 @@ class ZttMemEngineScopeModule(outer: ZttMemEngineScope) extends LazyModuleImp(ou
   })
   val eng = outer.engine.module
   val _ = outer.ram.module
+  eng.pmpFail := false.B
   eng.io.reqValid := io.reqValid
   eng.io.reqWrite := io.reqWrite
   eng.io.reqAddr := io.reqAddr
@@ -67,6 +68,8 @@ class ZttMemEngineXbarScopeModule(outer: ZttMemEngineXbarScope) extends LazyModu
   val eng0 = outer.engine0.module
   val eng1 = outer.engine1.module
   val _ = outer.ram.module
+  eng0.pmpFail := false.B
+  eng1.pmpFail := false.B
   eng0.io.reqValid := io.port0.reqValid
   eng0.io.reqWrite := io.port0.reqWrite
   eng0.io.reqAddr := io.port0.reqAddr

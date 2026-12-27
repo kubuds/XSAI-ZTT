@@ -27,6 +27,7 @@ class ZttMemEngineTlbScopeModule(outer: ZttMemEngineTlbScope) extends LazyModule
   val io = IO(new Bundle {
     val mem = Flipped(new ZttMemPort)
     val tlb = new TlbRequestIO(nRespDups = 2)
+    val pmpFail = Input(Bool())
   })
   val eng = outer.engine.module
   val _ = outer.ram.module
@@ -35,6 +36,7 @@ class ZttMemEngineTlbScopeModule(outer: ZttMemEngineTlbScope) extends LazyModule
   eng.io.reqWrite := io.mem.reqWrite
   eng.io.reqAddr := io.mem.reqAddr
   eng.io.reqWdata := io.mem.reqWdata
+  eng.pmpFail := io.pmpFail
   io.mem.reqReady := eng.io.reqReady
   io.mem.rdata := eng.io.rdata
   io.mem.reqPageFault := eng.io.reqPageFault
@@ -58,6 +60,7 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
     val scope = LazyModule(new ZttMemEngineTlbScope()(p))
     test(scope.module) { dut =>
       dut.io.mem.reqValid.poke(false.B)
+      dut.io.pmpFail.poke(false.B)
       dut.io.tlb.req.ready.poke(true.B)
       dut.io.tlb.resp.valid.poke(false.B)
       dut.io.tlb.resp.bits.paddr(0).poke(0.U)
@@ -114,6 +117,7 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
     val scope = LazyModule(new ZttMemEngineTlbScope()(p))
     test(scope.module) { dut =>
       dut.io.mem.reqValid.poke(false.B)
+      dut.io.pmpFail.poke(false.B)
       dut.io.tlb.req.ready.poke(true.B)
       dut.io.tlb.resp.valid.poke(false.B)
       dut.io.tlb.resp.bits.paddr(0).poke(0.U)
@@ -122,7 +126,7 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.io.tlb.resp.bits.excp(0).af.ld.poke(false.B)
       dut.io.tlb.resp.bits.excp(0).af.st.poke(false.B)
 
-      def issueFault(write: Boolean, va: BigInt, cmd: UInt, pf: Boolean, af: Boolean): (Boolean, Boolean) = {
+      def issueFault(write: Boolean, va: BigInt, cmd: UInt, pf: Boolean, af: Boolean, pmp: Boolean = false): (Boolean, Boolean) = {
         dut.io.mem.reqValid.poke(true.B)
         dut.io.mem.reqWrite.poke(write.B)
         dut.io.mem.reqAddr.poke(va.U)
@@ -146,6 +150,7 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
         dut.io.tlb.resp.bits.excp(0).pf.st.poke(false.B)
         dut.io.tlb.resp.bits.excp(0).af.ld.poke(false.B)
         dut.io.tlb.resp.bits.excp(0).af.st.poke(af.B)
+        dut.io.pmpFail.poke(pmp.B)
         dut.clock.step()
         dut.io.tlb.resp.valid.poke(false.B)
         guard = 0
@@ -157,6 +162,7 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
         val page = dut.io.mem.reqPageFault.peek().litToBoolean
         val access = dut.io.mem.reqAccessFault.peek().litToBoolean
         dut.io.mem.reqValid.poke(false.B)
+        dut.io.pmpFail.poke(false.B)
         dut.clock.step()
         (page, access)
       }
@@ -165,6 +171,8 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
       assert(pf && !af, s"expected page fault, got page=$pf access=$af")
       val (pf2, af2) = issueFault(write = true, va = 0x1000, cmd = TlbCmd.write, pf = false, af = true)
       assert(!pf2 && af2, s"expected access fault, got page=$pf2 access=$af2")
+      val (pf3, af3) = issueFault(write = false, va = 0x1000, cmd = TlbCmd.read, pf = false, af = false, pmp = true)
+      assert(!pf3 && af3, s"expected PMP access fault, got page=$pf3 access=$af3")
     }
   }
 

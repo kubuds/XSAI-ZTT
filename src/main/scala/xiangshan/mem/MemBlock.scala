@@ -1296,6 +1296,10 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
   }
   if (HasZtt) {
     dtlb_reqs(ZttDTLBPortIndex) <> zttMemEngine.tlb.get
+    zttMemEngine.pmpFail := pmp_check(ZttDTLBPortIndex).resp.ld ||
+      pmp_check(ZttDTLBPortIndex).resp.st
+  } else {
+    zttMemEngine.pmpFail := false.B
   }
   dtlb_reqs(L2toL1DLBPortIndex) <> io.l2_tlb_req
   dtlb_reqs(L2toL1DLBPortIndex).resp.ready := true.B

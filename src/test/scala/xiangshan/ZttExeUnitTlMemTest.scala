@@ -48,6 +48,7 @@ class ZttExeUnitTlMemScopeModule(outer: ZttExeUnitTlMemScope) extends LazyModule
   val exu = outer.exu.module
   val eng = outer.engine.module
   val _ = outer.ram.module
+  eng.pmpFail := false.B
   exu.io.flush.valid := false.B
   exu.io.flush.bits := 0.U.asTypeOf(exu.io.flush.bits)
   exu.io.in <> io.in

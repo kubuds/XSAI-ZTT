@@ -33,6 +33,7 @@ class ZttMemEngine(val enableTranslation: Boolean = false)(implicit p: Parameter
 
 class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
   val io = IO(Flipped(new ZttMemPort))
+  val pmpFail = IO(Input(Bool()))
   val tlb = if (outer.enableTranslation) Some(IO(new TlbRequestIO(nRespDups = 2))) else None
 
   val (bus, edge) = outer.node.out.head
@@ -132,7 +133,7 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
           t.resp.bits.excp(0).gpf.ld || t.resp.bits.excp(0).gpf.st
         val af = t.resp.bits.excp(0).af.ld || t.resp.bits.excp(0).af.st
         when(t.resp.valid) {
-          when(af) {
+          when(af || pmpFail) {
             accessFaultReg := true.B
             state := respond
           }.elsewhen(pf) {
