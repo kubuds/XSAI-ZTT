@@ -63,6 +63,7 @@ trait HasMemBlockParameters extends HasXSParameter {
   val VlduCnt = backendParams.VlduCnt
   val VstuCnt = backendParams.VstuCnt
   val MlsCnt = backendParams.MlsCnt
+  val zttDTLBWidth = if (HasZtt) 1 else 0
 
   val LdExuCnt  = LduCnt + HyuCnt + MlsCnt
   val LdWakeupCnt = LdExuCnt + HyuCnt
@@ -270,11 +271,7 @@ class MemBlockInlined()(implicit p: Parameters) extends LazyModule
 
   val dcache = LazyModule(new DCacheWrapper())
   val uncache = LazyModule(new Uncache())
-  if (HasZtt) {
-    require(coreParams.prefetcher.isEmpty,
-      "ZttMemEngine TLB currently reuses the stream-prefetch DTLB requestor; the prefetcher must be disabled")
-  }
-  val zttMemEngine = LazyModule(new ZttMemEngine(enableTranslation = coreParams.prefetcher.isEmpty))
+  val zttMemEngine = LazyModule(new ZttMemEngine(enableTranslation = HasZtt))
   val uncache_port = TLTempNode()
   val uncache_xbar = TLXbar()
   val ptw = LazyModule(new L2TLBWrapper())
@@ -705,7 +702,7 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
   }
 
   // dtlb
-  val dtlb_ld_tlb_ld = Module(new TLBNonBlock(LduCnt + HyuCnt + 1 + MlsCnt, 2, ldtlbParams))
+  val dtlb_ld_tlb_ld = Module(new TLBNonBlock(LduCnt + HyuCnt + 1 + MlsCnt + zttDTLBWidth, 2, ldtlbParams))
   val dtlb_st_tlb_st = Module(new TLBNonBlock(StaCnt, 1, sttlbParams))
   val dtlb_prefetch_tlb_prefetch = Module(new TLBNonBlock(2, 2, pftlbParams))
   val dtlb_ld = Seq(dtlb_ld_tlb_ld.io)
@@ -714,7 +711,7 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
   /* tlb vec && constant variable */
   val dtlb = dtlb_ld ++ dtlb_st ++ dtlb_prefetch
   val (dtlb_ld_idx, dtlb_st_idx, dtlb_pf_idx) = (0, 1, 2)
-  val TlbSubSizeVec = Seq(LduCnt + HyuCnt + MlsCnt + 1, StaCnt, 2) // (load + hyu + mlsu + stream pf, store, sms+l2bop)
+  val TlbSubSizeVec = Seq(LduCnt + HyuCnt + MlsCnt + 1 + zttDTLBWidth, StaCnt, 2) // (load + hyu + mlsu + stream pf + ztt, store, sms+l2bop)
   val DTlbSize = TlbSubSizeVec.sum
   val TlbStartVec = TlbSubSizeVec.scanLeft(0)(_ + _).dropRight(1)
   val TlbEndVec = TlbSubSizeVec.scanLeft(0)(_ + _).drop(1)
@@ -743,7 +740,7 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
   } else {
     // TODO: there will be bugs in TlbReplace when outReplace enable, since the order of Hyu is not right.
     if (ldtlbParams.outReplace) {
-      val replace_ld = Module(new TlbReplace(LduCnt + 1, ldtlbParams))
+      val replace_ld = Module(new TlbReplace(LduCnt + 1 + zttDTLBWidth, ldtlbParams))
       replace_ld.io.apply_sep(dtlb_ld.map(_.replace), ptwio.resp.bits.data.s1.entry.tag)
     }
     if (hytlbParams.outReplace) {
@@ -799,9 +796,9 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
     dtlb_st.foreach(_.ptw.resp.valid := ptw_resp_v && Cat(ptw_resp_next.vector.slice(TlbStartVec(dtlb_st_idx), TlbEndVec(dtlb_st_idx))).orR)
     dtlb_prefetch.foreach(_.ptw.resp.valid := ptw_resp_v && Cat(ptw_resp_next.vector.slice(TlbStartVec(dtlb_pf_idx), TlbEndVec(dtlb_pf_idx))).orR)
   }
-  dtlb_ld.foreach(_.ptw.resp.bits.getGpa := Cat(ptw_resp_next.getGpa.take(LduCnt + HyuCnt + 1)).orR)
-  dtlb_st.foreach(_.ptw.resp.bits.getGpa := Cat(ptw_resp_next.getGpa.slice(LduCnt + HyuCnt + 1, LduCnt + HyuCnt + 1 + StaCnt)).orR)
-  dtlb_prefetch.foreach(_.ptw.resp.bits.getGpa := Cat(ptw_resp_next.getGpa.drop(LduCnt + HyuCnt + 1 + StaCnt)).orR)
+  dtlb_ld.foreach(_.ptw.resp.bits.getGpa := Cat(ptw_resp_next.getGpa.take(LduCnt + HyuCnt + 1 + zttDTLBWidth)).orR)
+  dtlb_st.foreach(_.ptw.resp.bits.getGpa := Cat(ptw_resp_next.getGpa.slice(LduCnt + HyuCnt + 1 + zttDTLBWidth, LduCnt + HyuCnt + 1 + zttDTLBWidth + StaCnt)).orR)
+  dtlb_prefetch.foreach(_.ptw.resp.bits.getGpa := Cat(ptw_resp_next.getGpa.drop(LduCnt + HyuCnt + 1 + zttDTLBWidth + StaCnt)).orR)
 
   val dtlbRepeater  = PTWNewFilter(ldtlbParams.fenceDelay, ptwio, ptw.io.tlb(1), sfence, tlbcsr, l2tlbParams.dfilterSize)
   val itlbRepeater3 = PTWRepeaterNB(passReady = false, itlbParams.fenceDelay, io.fetch_to_mem.itlb, ptw.io.tlb(0), sfence, tlbcsr)
@@ -1274,6 +1271,7 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
 
   // Prefetcher
   val StreamDTLBPortIndex = TlbStartVec(dtlb_ld_idx) + LduCnt + HyuCnt + MlsCnt
+  val ZttDTLBPortIndex = StreamDTLBPortIndex + 1
   val PrefetcherDTLBPortIndex = TlbStartVec(dtlb_pf_idx)
   val L2toL1DLBPortIndex = TlbStartVec(dtlb_pf_idx) + 1
   prefetcherOpt match {
@@ -1290,14 +1288,12 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
       dtlb_reqs(StreamDTLBPortIndex) <> pf.io.tlb_req
       pf.io.pmp_resp := pmp_check(StreamDTLBPortIndex).resp
     case None =>
-      if (outer.zttMemEngine.enableTranslation) {
-        // The stream-prefetch requestor is free when the prefetcher is disabled.
-        dtlb_reqs(StreamDTLBPortIndex) <> zttMemEngine.tlb.get
-      } else {
-        dtlb_reqs(StreamDTLBPortIndex) := DontCare
-        dtlb_reqs(StreamDTLBPortIndex).req.valid := false.B
-        dtlb_reqs(StreamDTLBPortIndex).resp.ready := true.B
-      }
+      dtlb_reqs(StreamDTLBPortIndex) := DontCare
+      dtlb_reqs(StreamDTLBPortIndex).req.valid := false.B
+      dtlb_reqs(StreamDTLBPortIndex).resp.ready := true.B
+  }
+  if (HasZtt) {
+    dtlb_reqs(ZttDTLBPortIndex) <> zttMemEngine.tlb.get
   }
   dtlb_reqs(L2toL1DLBPortIndex) <> io.l2_tlb_req
   dtlb_reqs(L2toL1DLBPortIndex).resp.ready := true.B
@@ -1323,7 +1319,7 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
     stu.io.lsq_replenish <> lsq.io.sta.storeAddrInRe(i)
     // dtlb
     stu.io.tlb          <> dtlb_st.head.requestor(i)
-    stu.io.pmp          <> pmp_check(LduCnt + HyuCnt + 1 + MlsCnt + i).resp
+    stu.io.pmp          <> pmp_check(LduCnt + HyuCnt + 1 + MlsCnt + zttDTLBWidth + i).resp
     stu.io.sqCommitPtr     <> lsq.io.sqCommitPtr
     stu.io.sqCommitUopIdx  <> lsq.io.sqCommitUopIdx
     stu.io.sqCommitRobIdx  <> lsq.io.sqCommitRobIdx

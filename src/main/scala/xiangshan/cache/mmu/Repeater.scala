@@ -360,12 +360,16 @@ class PTWNewFilter(Width: Int, Size: Int, FenceDelay: Int)(implicit p: Parameter
   private val LdExuCnt = backendParams.LdExuCnt
   // all store address execute units, including sta and hyu
   private val StaExuCnt = backendParams.StaExuCnt
+  private val zttCnt = if (HasZtt) 1 else 0
+  private val loadWidth = LdExuCnt + 1 + zttCnt // load + hyu + stream + ztt
+  private val storeBase = loadWidth
+  private val prefetchBase = storeBase + StaCnt
 
   val io = IO(new PTWFilterIO(Width, hasHint = true))
 
   val load_filter = VecInit(Seq.fill(1) {
     // +1 for prefetch
-    val load_entry = Module(new PTWFilterEntry(Width = LdExuCnt + 1, Size = loadfiltersize, hasHint = true))
+    val load_entry = Module(new PTWFilterEntry(Width = loadWidth, Size = loadfiltersize, hasHint = true))
     load_entry.io
   })
 
@@ -381,9 +385,9 @@ class PTWNewFilter(Width: Int, Size: Int, FenceDelay: Int)(implicit p: Parameter
 
   val filter = load_filter ++ store_filter ++ prefetch_filter
 
-  load_filter.map(_.tlb.req := io.tlb.req.take(LdExuCnt + 1))
-  store_filter.map(_.tlb.req := io.tlb.req.drop(LdExuCnt + 1).take(StaCnt))
-  prefetch_filter.map(_.tlb.req := io.tlb.req.drop(LdExuCnt + 1 + StaCnt))
+  load_filter.map(_.tlb.req := io.tlb.req.take(loadWidth))
+  store_filter.map(_.tlb.req := io.tlb.req.drop(storeBase).take(StaCnt))
+  prefetch_filter.map(_.tlb.req := io.tlb.req.drop(prefetchBase))
 
   val flush = DelayN(io.sfence.valid || io.csr.satp.changed || io.csr.vsatp.changed || io.csr.hgatp.changed || io.csr.priv.virt_changed, FenceDelay)
   val ptwResp = RegEnable(io.ptw.resp.bits, io.ptw.resp.fire)
@@ -412,11 +416,11 @@ class PTWNewFilter(Width: Int, Size: Int, FenceDelay: Int)(implicit p: Parameter
     io.tlb.resp.bits.getGpa(i) := false.B
   }
   io.tlb.resp.bits.vector(0) := load_filter(0).refill
-  io.tlb.resp.bits.vector(LdExuCnt + 1) := store_filter(0).refill
-  io.tlb.resp.bits.vector(LdExuCnt + 1 + StaCnt) := prefetch_filter(0).refill
+  io.tlb.resp.bits.vector(storeBase) := store_filter(0).refill
+  io.tlb.resp.bits.vector(prefetchBase) := prefetch_filter(0).refill
   io.tlb.resp.bits.getGpa(0) := load_filter(0).getGpa
-  io.tlb.resp.bits.getGpa(LdExuCnt + 1) := store_filter(0).getGpa
-  io.tlb.resp.bits.getGpa(LdExuCnt + 1 + StaCnt) := prefetch_filter(0).getGpa
+  io.tlb.resp.bits.getGpa(storeBase) := store_filter(0).getGpa
+  io.tlb.resp.bits.getGpa(prefetchBase) := prefetch_filter(0).getGpa
 
   val hintIO = io.hint.getOrElse(new TlbHintIO)
   val load_hintIO = load_filter(0).hint.getOrElse(new TlbHintIO)
@@ -432,12 +436,12 @@ class PTWNewFilter(Width: Int, Size: Int, FenceDelay: Int)(implicit p: Parameter
     io.tlb.resp.bits.data.fromHwPrefetch := load_filter(0).fromHwPrefetch
   }
   when (store_filter(0).refill) {
-    io.tlb.resp.bits.vector(LdExuCnt + 1) := true.B
+    io.tlb.resp.bits.vector(storeBase) := true.B
     io.tlb.resp.bits.data.memidx := store_filter(0).memidx
     io.tlb.resp.bits.data.fromHwPrefetch := store_filter(0).fromHwPrefetch
   }
   when (prefetch_filter(0).refill) {
-    io.tlb.resp.bits.vector(LdExuCnt + 1 + StaCnt) := true.B
+    io.tlb.resp.bits.vector(prefetchBase) := true.B
     io.tlb.resp.bits.data.memidx := 0.U.asTypeOf(new MemBlockidxBundle)
     io.tlb.resp.bits.data.fromHwPrefetch := prefetch_filter(0).fromHwPrefetch
   }
