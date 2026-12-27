@@ -94,8 +94,11 @@ class ExceptionGen(params: BackendParams)(implicit p: Parameters) extends XSModu
   val matrix_wb = io.wb.zip(wbExuParams).filter(
     _._2.fuConfigs.exists(x => FuType.FuTypeOrR(x.fuType, FuType.matrixAll))
   ).map(_._1)
+  val ztt_wb = io.wb.zip(wbExuParams).filter(
+    _._2.fuConfigs.exists(_.fuType == FuType.ztt)
+  ).map(_._1)
 
-  val writebacks = Seq(csr_wb, load_wb, store_wb, varith_wb, vls_wb, matrix_wb).filter(_.nonEmpty)
+  val writebacks = Seq(csr_wb, load_wb, store_wb, varith_wb, vls_wb, matrix_wb, ztt_wb).filter(_.nonEmpty)
   val in_wb_valids = writebacks.map(_.map(w => w.valid && w.bits.has_exception && !lastCycleFlush))
   val wb_valid = in_wb_valids.zip(writebacks).map { case (valid, wb) =>
     valid.zip(wb.map(_.bits)).map { case (v, bits) => v && !(bits.robIdx.needFlush(io.redirect) || io.flush) }.reduce(_ || _)

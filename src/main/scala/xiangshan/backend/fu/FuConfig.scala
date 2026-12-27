@@ -519,7 +519,12 @@ object FuConfig {
     maybeBlock = true,
     writeIntRf = true,
     latency = UncertainLatency(),
-    exceptionOut = Seq(illegalInstr),
+    exceptionOut = Seq(
+      loadAddrMisaligned, storeAddrMisaligned,
+      loadAccessFault, storeAccessFault,
+      loadPageFault, storePageFault,
+      illegalInstr
+    ),
     zttExternalMemPort = true,
 
   )
