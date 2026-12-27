@@ -181,6 +181,10 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
       assert(!pf3 && af3 && !gf3, s"expected PMP access fault, got page=$pf3 access=$af3 guest=$gf3")
       val (pf4, af4, gf4) = issueFault(write = false, va = 0x1000, cmd = TlbCmd.read, pf = false, af = false, gpf = true)
       assert(!pf4 && !af4 && gf4, s"expected guest page fault, got page=$pf4 access=$af4 guest=$gf4")
+      val (pf5, af5, gf5) = issueFault(write = true, va = 0x1000, cmd = TlbCmd.write, pf = true, af = false)
+      assert(pf5 && !af5 && !gf5, s"expected store page fault, got page=$pf5 access=$af5 guest=$gf5")
+      val (pf6, af6, gf6) = issueFault(write = true, va = 0x1000, cmd = TlbCmd.write, pf = false, af = false, gpf = true)
+      assert(!pf6 && !af6 && gf6, s"expected store guest page fault, got page=$pf6 access=$af6 guest=$gf6")
     }
   }
 
