@@ -291,7 +291,7 @@ object MatrixCuteConfig {
   }
 }
 
-class ZttConfig(n: Int) extends Config(
+class ZttConfig(n: Int = 1) extends Config(
   new MinimalConfig(n).alter((site, here, up) => {
     case XSTileKey => up(XSTileKey).map(_.copy(HasZtt = true))
     case LogUtilsOptionsKey => LogUtilsOptions(
@@ -310,6 +310,12 @@ class ZttConfig(n: Int) extends Config(
       EnableDifftest = false,
       EnableDebug = false
     )
+  })
+)
+
+class ZttDifftestConfig(n: Int = 1) extends Config(
+  new ZttConfig(n).alter((site, here, up) => {
+    case DebugOptionsKey => up(DebugOptionsKey).copy(EnableDifftest = true)
   })
 )
 
