@@ -61,10 +61,11 @@ ROB integration described below.
   their Diplomacy graph needs the L2/SoC managers and interrupt sources.  A
   standalone AME_spike simulator is now built (see
   `docs/ztt/amespike-simulator.md`), but there is still no compatible
-  `riscv64-spike-so` for the XSAI DiffTest `ref_state_t`/v2 ABI; the existing
-  DiffTest adapter does not compile against AME_spike.  The NEMU/Spike shared
-  libraries under `ready-to-run` remain 0-byte placeholders for the full-core
-  harness.
+  `riscv64-spike-so` for the XSAI DiffTest `ref_state_t`/v2 ABI.  A legacy-ABI
+  adapter was built experimentally (see `docs/ztt/amespike-simulator.md`), but
+  it has not been shown to be ABI-compatible or to execute through the XSAI
+  reference interface.  The NEMU/Spike shared libraries under `ready-to-run`
+  remain 0-byte placeholders for the full-core harness.
 - **Final performance.**  Full issue/ROB/cache/TLB latency has not been
   measured; current numbers are FU/ExeUnit/TL-path estimates.
 - **Verification memory.**  `ZttLocalMem` remains a verification-only scratch

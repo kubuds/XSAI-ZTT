@@ -89,3 +89,34 @@ XiangShan DiffTest reference shared library:
 A compatible AME DiffTest adapter (or an AME_spike branch with that adapter)
 is still needed before `riscv64-spike-so` can replace the 0-byte placeholder
 and before a full-core Spike-vs-RTL difftest run is possible.
+
+## Legacy DiffTest adapter experiment
+
+As a next step, the `difftest` adapter from `OpenXiangShan/riscv-isa-sim` was
+copied into AME_spike and the missing XiangShan-specific APIs were added
+locally (state aliases for `mscratch`/`sscratch`/`nonvirtual_satp`, public
+`sim_t::step`/`addr_to_mem`, `set_mmio`, `dut_store_commit`,
+`enable_difftest_logs`, `sc_failed`, `in_ambiguation_state`,
+`processor_t::check_interrupt` and `cfg_t::force_override`).  The adapter also
+had `_ztt` appended to its ISA string.
+
+This produced `AME_spike/difftest/build/riscv64-spike-so`, which exports the
+legacy `difftest_init`/`difftest_regcpy`/`difftest_exec` family.  It can be
+loaded and initialized after giving AME_spike's `sim_t` a dummy ELF argument
+(AME_spike requires a binary at construction time; the adapter normally starts
+without one).
+
+This legacy adapter is **not yet validated as an XSAI reference**:
+
+- it exports the older `diff_context_t` ABI, not the newer `ref_state_t` /
+  `difftest_init_v2` ABI used by this checkout's XSAI DiffTest;
+- a quick legacy-ABI test could read the reference PC but `difftest_exec` did
+  not advance it in that minimal harness, so the stepping path is not yet
+  demonstrated;
+- the matrix/AME-specific optional reference entry points used by the AME
+  difftest are not implemented.
+
+The legacy `.so` is therefore experimental.  The standalone `spike` executable
+remains the validated AME_spike artifact; a full-core reference requires a
+port to the current XSAI DiffTest ABI or an AME_spike branch that already
+provides it.
