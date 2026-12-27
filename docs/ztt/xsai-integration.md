@@ -102,7 +102,8 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
   verification-only local-memory tests.
 - Ztt decode, `ZttFU`, BJU3/ExeUnit, `Backend` and `MemBlock` are integrated.
   Functional issue-queue/ROB execution and a closed full-core SoC run are still
-  missing.
+  missing; Ztt exceptions are routed into `ExceptionGen` via a dedicated
+  writeback group.
 
 ## Structural constraint
 
@@ -136,10 +137,11 @@ the legacy extension is disabled.  Simply adding Ztt entries to the existing
 - `ZttFU` is in BJU3, and ExeUnit/Backend elaboration plus direct ExeUnit
   execution pass; a functional issue-queue/ROB run remains.
 - Ownership, `Md`/`Ad` and the Ztt CSR window are implemented inside the Ztt
-  state/CSR path, not the XSAI CSR unit; privilege/MS behavior and real
-  ROB exception semantics remain.
-- GPR operand read and `rd` writeback work through `ZttFU`/ExeUnit; full
-  issue/writeback/ROB integration remains unverified.
+  state/CSR path, not the XSAI CSR unit; privilege/MS behavior and the
+  functional ROB exception path remain.
+- GPR operand read and `rd` writeback work through `ZttFU`/ExeUnit; Ztt
+  exceptions now enter `ExceptionGen`, but full issue/writeback/ROB integration
+  remains unverified.
 - Memory uses `ZttMemEngine` on the uncached TL path; TLB translation and
   TLB/TL page/access fault propagation are implemented, and the XSAI PMPChecker
   failure response is wired into the engine, while end-to-end PMP/PMA

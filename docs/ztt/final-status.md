@@ -68,10 +68,11 @@ ROB integration described below.
   elaboration with Ztt enabled and disabled, but not by a functional full-core
   memory run.  The engine and ExeUnit now propagate TLB page/access faults and
   TL denied/corrupt responses.  The XSAI PMPChecker failure outputs are wired
-  into `ZttMemEngine` and its engine-level failure path is tested; an
-  end-to-end programmed-PMP/full-core test and guest-page-fault cause
-  selection, load/store ordering, replay and ROB cancellation are still
-  missing.
+  into `ZttMemEngine` and its engine-level failure path is tested.  Ztt
+  misaligned/page/access exceptions are now declared by `ZttCfg` and enter
+  `ExceptionGen` through a dedicated Ztt writeback group; a functional
+  issue/ROB run, ordering/replay/ROB cancellation, end-to-end PMP/full-core test
+  and guest-page-fault cause selection are still missing.
 - **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction
   when Ztt instructions execute with `mstatus.MS == 0`; the smoke test passes
   only after enabling `mstatus.MS`.  The XSAI decode stage now rejects Ztt when
@@ -80,8 +81,9 @@ ROB integration described below.
   modeled.
 - **Functional pipeline execution.**  There is no functional issue-queue/ROB
   test harness: tests exercise decode, ZttFU, ExeUnit, Backend elaboration and
-  the memory path separately.  The remaining integration needs the Ztt FU to be
-  driven by the real issue/writeback/ROB path.
+  the memory path separately.  Ztt exceptions now route through ExceptionGen's
+  Ztt writeback group, but the remaining integration still needs the Ztt FU to
+  be driven by the real issue/writeback/ROB path.
 - **Full-core run.**  `XSCore`/`XSTile` still cannot be elaborated standalone,
   but the closed `XSTop` SoC now elaborates with `ZttConfig` in
   `ZttTopElabTest`.  That is elaboration only, not a functional full-core run.
