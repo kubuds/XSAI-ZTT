@@ -31,7 +31,7 @@ ROB integration described below.
 - Standalone Ztt suite: 62/62 in the last full run.  At the current tree,
   targeted standalone regressions `ZttIssueTest`, `ZttMemTest`,
   `ZttCoreMemTest` and `ZttCoreTest` were rerun and passed.
-- XSAI Ztt integration suite: 80 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 81 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes before the later test
   additions).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
@@ -42,8 +42,8 @@ ROB integration described below.
   target), including `MemBlock` and the dedicated Ztt DTLB connection.
 - `ZttMemEngineTlbTest` checks translated read/write plus TLB page, access and
   guest-page fault outputs and an injected PMP failure; `ZttExeUnitMemPortTest`
-  checks that load page/guest-page/access and store page/access faults reach
-  the ExeUnit exception vector.
+  checks that load page/guest-page/access and store page/guest-page/access
+  faults reach the ExeUnit exception vector.
 - `ZttPmpCheckerTest` exercises a real `PMPChecker` locked M-mode
   no-permission entry; `ZttPmpEngineTest` feeds that denial into
   `ZttMemEngine.pmpFail`; and `ZttPmpCsrTest` programs `pmpcfg0`/`pmpaddr0`

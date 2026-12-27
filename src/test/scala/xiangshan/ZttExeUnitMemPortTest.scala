@@ -509,4 +509,83 @@ class ZttExeUnitMemPortTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.clock.step()
     }
   }
+  "Ztt ExeUnit" should "propagate a store guest page fault to the exception vector" in {
+    val zttMemCfg = ZttCfg.copy(name = "zttExtMem", zttExternalMemPort = true)
+    val params = ExeUnitParams(
+      "ZTT0",
+      Seq(zttMemCfg),
+      Seq(IntWB(port = 4, 1)),
+      Seq(Seq(IntRD(0, 1)), Seq(IntRD(1, 1)))
+    )
+    params.backendParam = p(XSCoreParamsKey).backendParams
+    val exu = LazyModule(new ExeUnit(params)(p))
+
+    test(exu.module).withAnnotations(Seq(VerilatorBackendAnnotation)) { dut =>
+      dut.io.in.valid.poke(false.B)
+      dut.io.out.ready.poke(true.B)
+      dut.io.flush.valid.poke(false.B)
+      dut.io.zttMem.get.reqReady.poke(false.B)
+      dut.io.zttMem.get.rdata.poke(0.U)
+      dut.io.zttMem.get.reqPageFault.poke(false.B)
+      dut.io.zttMem.get.reqAccessFault.poke(false.B)
+      dut.io.zttMem.get.reqGuestPageFault.poke(false.B)
+
+      // ame.acquire
+      dut.io.in.valid.poke(true.B)
+      dut.io.in.bits.fuType.poke(FuType.ztt.ohid.U)
+      dut.io.in.bits.fuOpType.poke(0.U)
+      dut.io.in.bits.src(0).poke(0.U)
+      dut.io.in.bits.src(1).poke(0.U)
+      dut.io.in.bits.imm.poke((ZttDecode.byName("ame.acquire").value | (BigInt(1) << 7)).U)
+      dut.io.in.bits.rfWen.get.poke(true.B)
+      dut.io.in.bits.pdest.poke(1.U)
+      while (!dut.io.in.ready.peek().litToBoolean) {
+        dut.clock.step()
+      }
+      dut.clock.step()
+      dut.io.in.valid.poke(false.B)
+      var guard = 0
+      while (dut.io.out.valid.peek().litValue == 0 && guard < 200) {
+        dut.clock.step()
+        guard += 1
+      }
+
+      // mls.1r md=2, rs1=0; fault on the first beat.
+      dut.io.in.bits.fuType.poke(FuType.ztt.ohid.U)
+      dut.io.in.bits.fuOpType.poke(0.U)
+      dut.io.in.bits.src(0).poke(0.U)
+      dut.io.in.bits.src(1).poke(0.U)
+      dut.io.in.bits.imm.poke((ZttDecode.byName("mss.1r").value | (BigInt(2) << 7)).U)
+      dut.io.in.bits.rfWen.get.poke(true.B)
+      dut.io.in.bits.pdest.poke(1.U)
+      dut.io.in.valid.poke(true.B)
+      while (!dut.io.in.ready.peek().litToBoolean) {
+        dut.clock.step()
+      }
+      dut.clock.step()
+      dut.io.in.valid.poke(false.B)
+
+      var beats = 0
+      guard = 0
+      while (dut.io.out.valid.peek().litValue == 0 && guard < 200) {
+        if (dut.io.zttMem.get.reqValid.peek().litToBoolean) {
+          assert(beats == 0, "faulted load issued more than one memory beat")
+          dut.io.zttMem.get.reqReady.poke(true.B)
+          dut.io.zttMem.get.reqGuestPageFault.poke(true.B)
+          beats += 1
+        } else {
+          dut.io.zttMem.get.reqReady.poke(false.B)
+        }
+        dut.clock.step()
+        guard += 1
+      }
+      dut.io.zttMem.get.reqReady.poke(false.B)
+      assert(dut.io.out.valid.peek().litToBoolean, "faulted load did not complete")
+      assert(dut.io.out.bits.exceptionVec.get(ExceptionNO.storeGuestPageFault).peek().litToBoolean,
+        "load page fault was not set on the exception vector")
+      assert(!dut.io.out.bits.exceptionVec.get(ExceptionNO.storePageFault).peek().litToBoolean,
+        "store page fault was unexpectedly set")
+      dut.clock.step()
+    }
+  }
 }
