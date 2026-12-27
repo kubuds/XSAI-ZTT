@@ -50,6 +50,7 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
     val memRdata = Input(UInt(32.W))
     val memPageFault = Input(Bool())
     val memAccessFault = Input(Bool())
+    val memGuestPageFault = Input(Bool())
 
     val busy = Output(Bool())
     val done = Output(Bool())
@@ -58,6 +59,7 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
     val misaligned = Output(Bool())
     val pageFault = Output(Bool())
     val accessFault = Output(Bool())
+    val guestPageFault = Output(Bool())
   })
 
   private val idle :: run :: doneState :: Nil = Enum(3)
@@ -129,6 +131,9 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
     when(io.memAccessFault) {
       errorKind := 5.U
       state := doneState
+    }.elsewhen(io.memGuestPageFault) {
+      errorKind := 6.U
+      state := doneState
     }.elsewhen(io.memPageFault) {
       errorKind := 4.U
       state := doneState
@@ -164,4 +169,5 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
   io.misaligned := state === doneState && errorKind === 3.U
   io.pageFault := state === doneState && errorKind === 4.U
   io.accessFault := state === doneState && errorKind === 5.U
+  io.guestPageFault := state === doneState && errorKind === 6.U
 }

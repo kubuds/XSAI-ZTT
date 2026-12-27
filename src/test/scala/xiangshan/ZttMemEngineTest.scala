@@ -78,6 +78,7 @@ class ZttMemEngineXbarScopeModule(outer: ZttMemEngineXbarScope) extends LazyModu
   io.port0.rdata := eng0.io.rdata
   io.port0.reqPageFault := eng0.io.reqPageFault
   io.port0.reqAccessFault := eng0.io.reqAccessFault
+  io.port0.reqGuestPageFault := eng0.io.reqGuestPageFault
   eng1.io.reqValid := io.port1.reqValid
   eng1.io.reqWrite := io.port1.reqWrite
   eng1.io.reqAddr := io.port1.reqAddr
@@ -86,6 +87,7 @@ class ZttMemEngineXbarScopeModule(outer: ZttMemEngineXbarScope) extends LazyModu
   io.port1.rdata := eng1.io.rdata
   io.port1.reqPageFault := eng1.io.reqPageFault
   io.port1.reqAccessFault := eng1.io.reqAccessFault
+  io.port1.reqGuestPageFault := eng1.io.reqGuestPageFault
 }
 
 class ZttMemEngineTest extends AnyFlatSpec with ChiselScalatestTester {

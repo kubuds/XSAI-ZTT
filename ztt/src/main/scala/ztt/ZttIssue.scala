@@ -41,6 +41,7 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     val issueStore = Output(Bool())
     val issuePageFault = Output(Bool())
     val issueAccessFault = Output(Bool())
+    val issueGuestPageFault = Output(Bool())
 
     val gprWen = Output(Bool())
     val gprAddr = Output(UInt(5.W))
@@ -61,6 +62,7 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     val memRdata = Input(UInt(32.W))
     val memPageFault = Input(Bool())
     val memAccessFault = Input(Bool())
+    val memGuestPageFault = Input(Bool())
 
     val owned = Output(Bool())
     val un = Output(Bool())
@@ -86,6 +88,7 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
   val storeReg = RegInit(false.B)
   val pageFaultReg = RegInit(false.B)
   val accessFaultReg = RegInit(false.B)
+  val guestPageFaultReg = RegInit(false.B)
   val gprWenReg = RegInit(false.B)
   val gprAddrReg = RegInit(0.U(5.W))
   val gprDataReg = RegInit(0.U(64.W))
@@ -132,6 +135,7 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
   core.io.memRdata := io.memRdata
   core.io.memPageFault := io.memPageFault
   core.io.memAccessFault := io.memAccessFault
+  core.io.memGuestPageFault := io.memGuestPageFault
   core.io.dbgMWe := io.dbgMWe
   core.io.dbgMAddr := io.dbgMAddr
   core.io.dbgMData := io.dbgMData
@@ -154,6 +158,7 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     storeReg := false.B
     pageFaultReg := false.B
     accessFaultReg := false.B
+    guestPageFaultReg := false.B
     gprWenReg := false.B
   }
 
@@ -173,6 +178,7 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     storeReg := core.io.memReqWrite
     pageFaultReg := core.io.memPageFaultOut
     accessFaultReg := core.io.memAccessFaultOut
+    guestPageFaultReg := core.io.memGuestPageFaultOut
     gprWenReg := false.B
     state := doneState
   }
@@ -197,6 +203,7 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
   io.issueStore := storeReg
   io.issuePageFault := state === doneState && pageFaultReg
   io.issueAccessFault := state === doneState && accessFaultReg
+  io.issueGuestPageFault := state === doneState && guestPageFaultReg
   io.gprWen := state === doneState && gprWenReg
   io.gprAddr := gprAddrReg
   io.gprData := gprDataReg

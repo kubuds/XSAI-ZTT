@@ -41,6 +41,7 @@ class ZttMemEngineTlbScopeModule(outer: ZttMemEngineTlbScope) extends LazyModule
   io.mem.rdata := eng.io.rdata
   io.mem.reqPageFault := eng.io.reqPageFault
   io.mem.reqAccessFault := eng.io.reqAccessFault
+  io.mem.reqGuestPageFault := eng.io.reqGuestPageFault
   io.tlb.req.valid := t.req.valid
   io.tlb.req.bits := t.req.bits
   t.req.ready := io.tlb.req.ready
@@ -125,8 +126,10 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.io.tlb.resp.bits.excp(0).pf.st.poke(false.B)
       dut.io.tlb.resp.bits.excp(0).af.ld.poke(false.B)
       dut.io.tlb.resp.bits.excp(0).af.st.poke(false.B)
+      dut.io.tlb.resp.bits.excp(0).gpf.ld.poke(false.B)
+      dut.io.tlb.resp.bits.excp(0).gpf.st.poke(false.B)
 
-      def issueFault(write: Boolean, va: BigInt, cmd: UInt, pf: Boolean, af: Boolean, pmp: Boolean = false): (Boolean, Boolean) = {
+      def issueFault(write: Boolean, va: BigInt, cmd: UInt, pf: Boolean, af: Boolean, pmp: Boolean = false, gpf: Boolean = false): (Boolean, Boolean, Boolean) = {
         dut.io.mem.reqValid.poke(true.B)
         dut.io.mem.reqWrite.poke(write.B)
         dut.io.mem.reqAddr.poke(va.U)
@@ -150,6 +153,8 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
         dut.io.tlb.resp.bits.excp(0).pf.st.poke(false.B)
         dut.io.tlb.resp.bits.excp(0).af.ld.poke(false.B)
         dut.io.tlb.resp.bits.excp(0).af.st.poke(af.B)
+        dut.io.tlb.resp.bits.excp(0).gpf.ld.poke(gpf.B)
+        dut.io.tlb.resp.bits.excp(0).gpf.st.poke(false.B)
         dut.io.pmpFail.poke(pmp.B)
         dut.clock.step()
         dut.io.tlb.resp.valid.poke(false.B)
@@ -161,18 +166,21 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
         assert(dut.io.mem.reqReady.peek().litToBoolean, "faulted memory request did not complete")
         val page = dut.io.mem.reqPageFault.peek().litToBoolean
         val access = dut.io.mem.reqAccessFault.peek().litToBoolean
+        val guest = dut.io.mem.reqGuestPageFault.peek().litToBoolean
         dut.io.mem.reqValid.poke(false.B)
         dut.io.pmpFail.poke(false.B)
         dut.clock.step()
-        (page, access)
+        (page, access, guest)
       }
 
-      val (pf, af) = issueFault(write = false, va = 0x1000, cmd = TlbCmd.read, pf = true, af = false)
-      assert(pf && !af, s"expected page fault, got page=$pf access=$af")
-      val (pf2, af2) = issueFault(write = true, va = 0x1000, cmd = TlbCmd.write, pf = false, af = true)
-      assert(!pf2 && af2, s"expected access fault, got page=$pf2 access=$af2")
-      val (pf3, af3) = issueFault(write = false, va = 0x1000, cmd = TlbCmd.read, pf = false, af = false, pmp = true)
-      assert(!pf3 && af3, s"expected PMP access fault, got page=$pf3 access=$af3")
+      val (pf, af, gf) = issueFault(write = false, va = 0x1000, cmd = TlbCmd.read, pf = true, af = false)
+      assert(pf && !af && !gf, s"expected page fault, got page=$pf access=$af guest=$gf")
+      val (pf2, af2, gf2) = issueFault(write = true, va = 0x1000, cmd = TlbCmd.write, pf = false, af = true)
+      assert(!pf2 && af2 && !gf2, s"expected access fault, got page=$pf2 access=$af2 guest=$gf2")
+      val (pf3, af3, gf3) = issueFault(write = false, va = 0x1000, cmd = TlbCmd.read, pf = false, af = false, pmp = true)
+      assert(!pf3 && af3 && !gf3, s"expected PMP access fault, got page=$pf3 access=$af3 guest=$gf3")
+      val (pf4, af4, gf4) = issueFault(write = false, va = 0x1000, cmd = TlbCmd.read, pf = false, af = false, gpf = true)
+      assert(!pf4 && !af4 && gf4, s"expected guest page fault, got page=$pf4 access=$af4 guest=$gf4")
     }
   }
 

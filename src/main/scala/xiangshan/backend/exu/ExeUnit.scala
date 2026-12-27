@@ -447,6 +447,7 @@ class ExeUnitImp(
     fu.io.zttMem.get.rdata := port.rdata
     fu.io.zttMem.get.reqPageFault := port.reqPageFault
     fu.io.zttMem.get.reqAccessFault := port.reqAccessFault
+    fu.io.zttMem.get.reqGuestPageFault := port.reqGuestPageFault
   }
 }
 

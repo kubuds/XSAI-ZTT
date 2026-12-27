@@ -523,6 +523,7 @@ object FuConfig {
       loadAddrMisaligned, storeAddrMisaligned,
       loadAccessFault, storeAccessFault,
       loadPageFault, storePageFault,
+      loadGuestPageFault, storeGuestPageFault,
       illegalInstr
     ),
     zttExternalMemPort = true,

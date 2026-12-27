@@ -4,7 +4,7 @@ import org.chipsalliance.cde.config.Parameters
 import chisel3._
 import chisel3.util._
 import xiangshan._
-import xiangshan.ExceptionNO.{illegalInstr, loadAccessFault, loadAddrMisaligned, loadPageFault, storeAccessFault, storeAddrMisaligned, storePageFault}
+import xiangshan.ExceptionNO.{illegalInstr, loadAccessFault, loadAddrMisaligned, loadGuestPageFault, loadPageFault, storeAccessFault, storeAddrMisaligned, storeGuestPageFault, storePageFault}
 import xiangshan.backend.fu.{FuConfig, FuncUnit}
 import ztt.{ZttIssue, ZttParams}
 
@@ -28,6 +28,7 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
     issue.io.memRdata := io.zttMem.get.rdata
     issue.io.memPageFault := io.zttMem.get.reqPageFault
     issue.io.memAccessFault := io.zttMem.get.reqAccessFault
+    issue.io.memGuestPageFault := io.zttMem.get.reqGuestPageFault
     io.zttMem.get.reqValid := issue.io.memReqValid
     io.zttMem.get.reqWrite := issue.io.memReqWrite
     io.zttMem.get.reqAddr := issue.io.memReqAddr
@@ -42,11 +43,13 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
     issue.io.memRdata := localMem.io.rdata
     issue.io.memPageFault := false.B
     issue.io.memAccessFault := false.B
+    issue.io.memGuestPageFault := false.B
   } else {
     issue.io.memReqReady := false.B
     issue.io.memRdata := 0.U
     issue.io.memPageFault := false.B
     issue.io.memAccessFault := false.B
+    issue.io.memGuestPageFault := false.B
   }
   issue.io.dbgMWe := false.B
   issue.io.dbgMAddr := 0.U
@@ -62,6 +65,7 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
   val storeReg = RegInit(false.B)
   val pageFaultReg = RegInit(false.B)
   val accessFaultReg = RegInit(false.B)
+  val guestPageFaultReg = RegInit(false.B)
 
   io.in.ready := issue.io.issueReady && !doneReg
   issue.io.issueValid := io.in.fire
@@ -78,6 +82,7 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
     storeReg := issue.io.issueStore
     pageFaultReg := issue.io.issuePageFault
     accessFaultReg := issue.io.issueAccessFault
+    guestPageFaultReg := issue.io.issueGuestPageFault
   }
   when(doneReg && io.out.ready) {
     doneReg := false.B
@@ -107,6 +112,13 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
       io.out.bits.ctrl.exceptionVec.get(storeAccessFault) := true.B
     }.otherwise {
       io.out.bits.ctrl.exceptionVec.get(loadAccessFault) := true.B
+    }
+  }
+  when(guestPageFaultReg) {
+    when(storeReg) {
+      io.out.bits.ctrl.exceptionVec.get(storeGuestPageFault) := true.B
+    }.otherwise {
+      io.out.bits.ctrl.exceptionVec.get(loadGuestPageFault) := true.B
     }
   }
 }

@@ -809,6 +809,7 @@ class BackendInlinedImp(override val wrapper: BackendInlined)(implicit p: Parame
     blockPort.rdata := port.rdata
     blockPort.reqPageFault := port.reqPageFault
     blockPort.reqAccessFault := port.reqAccessFault
+    blockPort.reqGuestPageFault := port.reqGuestPageFault
   }
   intExuBlock.io.frm.foreach(_ := csrio.fpu.frm)
   fpExuBlock.io.frm.foreach(_ := csrio.fpu.frm)

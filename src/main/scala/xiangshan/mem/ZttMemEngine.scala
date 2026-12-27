@@ -50,6 +50,7 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
   val rdataReg = Reg(UInt(32.W))
   val pageFaultReg = RegInit(false.B)
   val accessFaultReg = RegInit(false.B)
+  val guestPageFaultReg = RegInit(false.B)
 
   val mask = edge.mask(addrReg, 2.U)
   val getA = edge.Get(0.U, addrReg, 2.U)._2
@@ -76,6 +77,7 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
   io.rdata := rdataReg
   io.reqPageFault := pageFaultReg
   io.reqAccessFault := accessFaultReg
+  io.reqGuestPageFault := guestPageFaultReg
 
   val responseData = (bus.d.bits.data >> (offsetReg * 8.U))(31, 0)
 
@@ -112,6 +114,7 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
         offsetReg := io.reqAddr(offsetBits - 1, 0)
         pageFaultReg := false.B
         accessFaultReg := false.B
+        guestPageFaultReg := false.B
         if (outer.enableTranslation) {
           state := tlbReq
         } else {
@@ -129,12 +132,15 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
     is(tlbResp) {
       if (outer.enableTranslation) {
         val t = tlb.get
-        val pf = t.resp.bits.excp(0).pf.ld || t.resp.bits.excp(0).pf.st ||
-          t.resp.bits.excp(0).gpf.ld || t.resp.bits.excp(0).gpf.st
+        val pf = t.resp.bits.excp(0).pf.ld || t.resp.bits.excp(0).pf.st
+        val gpf = t.resp.bits.excp(0).gpf.ld || t.resp.bits.excp(0).gpf.st
         val af = t.resp.bits.excp(0).af.ld || t.resp.bits.excp(0).af.st
         when(t.resp.valid) {
           when(af || pmpFail) {
             accessFaultReg := true.B
+            state := respond
+          }.elsewhen(gpf) {
+            guestPageFaultReg := true.B
             state := respond
           }.elsewhen(pf) {
             pageFaultReg := true.B

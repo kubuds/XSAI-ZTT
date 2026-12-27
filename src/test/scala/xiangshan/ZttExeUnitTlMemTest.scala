@@ -62,6 +62,7 @@ class ZttExeUnitTlMemScopeModule(outer: ZttExeUnitTlMemScope) extends LazyModule
   zttMem.rdata := eng.io.rdata
   zttMem.reqPageFault := eng.io.reqPageFault
   zttMem.reqAccessFault := eng.io.reqAccessFault
+  zttMem.reqGuestPageFault := eng.io.reqGuestPageFault
 }
 
 class ZttExeUnitTlMemTest extends AnyFlatSpec with ChiselScalatestTester {
