@@ -305,8 +305,9 @@ AME_spike 的本地基础适配层已支持 XSAI 的 `ref_state_t` /
 `difftest_init_v2` ABI，`ref_state_t` 大小为 1400 字节；ABI 往返测试通过。
 详细布局、构建和测试命令见 [amespike-v2-adapter.md](amespike-v2-adapter.md)。
 可选 AME replay 状态接口已实现完整 Ztt state 保存/恢复，并完成 ABI 往返
-检查；适配层 ABI 测试也通过 `difftest_exec` 执行了一条 `ame.acquire` 并
-验证 PC/状态变化。但 XSAI 全核仿真、真实多核启动/加载和真实 replay 流程
+检查；适配层 ABI 测试也通过 `difftest_exec` 执行了 `ame.acquire`/CSR
+读取，并在 `ame.release` 后恢复 replay state 验证 `ameown`。但 XSAI 全核
+仿真、真实多核启动/加载和真实 replay 流程
 尚未完成，因此仍不能把当前适配层描述为已完成全核 DiffTest。
 
 # 8. 性能测量复现

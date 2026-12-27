@@ -119,7 +119,34 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "Ztt state did not change after ame.acquire\n");
         errors++;
       }
-      std::printf("Ztt exec: ame.acquire/csrr ameown advanced PC and reported ownership\n");
+
+      // Release ownership, then restore the saved ZTU state and check that the
+      // restored AME state again reports ownership.
+      uint32_t release_code[] = {
+        0xa4a0002bU, // ame.release
+        0xcc302273U, // csrr x4, ameown
+      };
+      memcpy_fn(code_addr + 8, release_code, sizeof(release_code), true);
+      exec_fn(2);
+      ref_state_t released{};
+      regcpy(&released, false, false);
+      if (released.xrf.value[4] != 0) {
+        std::fprintf(stderr, "Ztt ame.release ameown mismatch: got=%#lx exp=0\n", released.xrf.value[4]);
+        errors++;
+      }
+
+      replay_restore_fn(after_replay.data());
+      ref_state_t rewind = released;
+      rewind.pc = code_addr + 12; // re-run csrr x4, ameown
+      regcpy(&rewind, true, false);
+      exec_fn(1);
+      ref_state_t restored{};
+      regcpy(&restored, false, false);
+      if (restored.xrf.value[4] != 1) {
+        std::fprintf(stderr, "Ztt replay restore ameown mismatch: got=%#lx exp=1\n", restored.xrf.value[4]);
+        errors++;
+      }
+      std::printf("Ztt exec: replay restore recovered ameown\n");
     }
   }
   if (close_fn) close_fn();

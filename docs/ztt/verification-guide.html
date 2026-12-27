@@ -598,9 +598,10 @@ SoC 结构中闭合。无 Ztt 的回归：</p>
 <code>difftest_init_v2</code> ABI，<code>ref_state_t</code> 大小为 1400
 字节；ABI 往返测试通过。 详细布局、构建和测试命令见 <a href="amespike-v2-adapter.md">amespike-v2-adapter.md</a>。 可选 AME
 replay 状态接口已实现完整 Ztt state 保存/恢复，并完成 ABI 往返
-检查；适配层 ABI 测试也通过 <code>difftest_exec</code> 执行了一条
-<code>ame.acquire</code> 并 验证 PC/状态变化。但 XSAI
-全核仿真、真实多核启动/加载和真实 replay 流程
+检查；适配层 ABI 测试也通过 <code>difftest_exec</code> 执行了
+<code>ame.acquire</code>/CSR 读取，并在 <code>ame.release</code> 后恢复
+replay state 验证 <code>ameown</code>。但 XSAI 全核
+仿真、真实多核启动/加载和真实 replay 流程
 尚未完成，因此仍不能把当前适配层描述为已完成全核 DiffTest。</p>
 <h1 id="性能测量复现">8. 性能测量复现</h1>
 <h2 id="zttfu-到-tlram-的-16-beat-路径">8.1 ZttFU 到 TLRAM 的 16-beat

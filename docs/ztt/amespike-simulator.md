@@ -82,7 +82,7 @@ GPR/FPR/VRF/PC/CSR/FCSR 等状态的 ABI 往返测试；详细内容、补丁和
 
 当前仍未完成的是全核仿真构建与启动、负载加载、`difftest_exec` 的真实启动
 路径验证，以及真实 XSAI replay 流程中的可选 AME replay 状态接口验证；
-`ame.acquire`/`csrr ameown` 的 `difftest_exec` 已通过适配层 ABI 测试。AME_spike 不支持
+`ame.acquire`/`csrr ameown` 以及 replay state 恢复的 `difftest_exec` 检查已通过适配层 ABI 测试。AME_spike 不支持
 Sdtrig 执行；v2 适配层通过影子状态保存/恢复 trigger CSR，但触发执行行为
 仍未实现。旧的
 `diff_context_t` ABI 仍保留用于兼容；在完成上述验证前，不能将其描述为
