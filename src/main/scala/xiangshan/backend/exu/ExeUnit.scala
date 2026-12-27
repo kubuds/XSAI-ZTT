@@ -445,6 +445,8 @@ class ExeUnitImp(
     port.reqWdata := fu.io.zttMem.get.reqWdata
     fu.io.zttMem.get.reqReady := port.reqReady
     fu.io.zttMem.get.rdata := port.rdata
+    fu.io.zttMem.get.reqPageFault := port.reqPageFault
+    fu.io.zttMem.get.reqAccessFault := port.reqAccessFault
   }
 }
 

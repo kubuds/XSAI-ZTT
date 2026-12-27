@@ -20,8 +20,9 @@ import chisel3.util._
   *
   * The interface is a single-beat, zero-latency request port for the 32-bit
   * baseline: one element is transferred whenever reqValid and reqReady meet.
-  * A real LSU adapter must add translation, protection, access-fault and
-  * multi-cycle response handling before this is connected to XiangShan.
+  * The optional engine adapter adds translation and page/access-fault
+  * handling; PMP/protection, multi-cycle response handling and ordering are
+  * still to be added before this is connected to XiangShan.
   *
   * Supported shapes are the ten v0.6 load/store encodings for N=4 and
   * non-packed int32: 1r, row-major, column-major, strided rows and transposed
@@ -47,12 +48,16 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
     val memReqAddr = Output(UInt(64.W))
     val memReqWdata = Output(UInt(32.W))
     val memRdata = Input(UInt(32.W))
+    val memPageFault = Input(Bool())
+    val memAccessFault = Input(Bool())
 
     val busy = Output(Bool())
     val done = Output(Bool())
     val illegal = Output(Bool())
     val unSet = Output(Bool())
     val misaligned = Output(Bool())
+    val pageFault = Output(Bool())
+    val accessFault = Output(Bool())
   })
 
   private val idle :: run :: doneState :: Nil = Enum(3)
@@ -67,7 +72,7 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
   val isCmReg = RegInit(false.B)
   val isStReg = RegInit(false.B)
   val isTstReg = RegInit(false.B)
-  val errorKind = RegInit(0.U(2.W))
+  val errorKind = RegInit(0.U(3.W))
 
   val decoder = Module(new ZttDecoder)
   decoder.io.instr := io.instr
@@ -121,13 +126,21 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
   }
 
   when(state === run && io.memReqReady) {
-    when(!isWriteReg) {
-      buf(elem) := io.memRdata
-    }
-    when(elem === 15.U) {
+    when(io.memAccessFault) {
+      errorKind := 5.U
+      state := doneState
+    }.elsewhen(io.memPageFault) {
+      errorKind := 4.U
       state := doneState
     }.otherwise {
-      elem := elem + 1.U
+      when(!isWriteReg) {
+        buf(elem) := io.memRdata
+      }
+      when(elem === 15.U) {
+        state := doneState
+      }.otherwise {
+        elem := elem + 1.U
+      }
     }
   }
 
@@ -149,4 +162,6 @@ class ZttMem(val p: ZttParams = ZttParams()) extends Module {
   io.illegal := state === doneState && errorKind === 1.U
   io.unSet := state === doneState && errorKind === 2.U
   io.misaligned := state === doneState && errorKind === 3.U
+  io.pageFault := state === doneState && errorKind === 4.U
+  io.accessFault := state === doneState && errorKind === 5.U
 }

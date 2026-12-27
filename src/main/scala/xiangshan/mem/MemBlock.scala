@@ -429,6 +429,8 @@ class MemBlockInlinedImp(outer: MemBlockInlined) extends LazyModuleImp(outer)
   zttMemEngine.io.reqWdata := io.zttMem.reqWdata
   io.zttMem.reqReady := zttMemEngine.io.reqReady
   io.zttMem.rdata := zttMemEngine.io.rdata
+  io.zttMem.reqPageFault := zttMemEngine.io.reqPageFault
+  io.zttMem.reqAccessFault := zttMemEngine.io.reqAccessFault
 
   //val delayedDcacheRefill = RegNext(dcache.io.lsu.lsq)
 

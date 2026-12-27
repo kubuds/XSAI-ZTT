@@ -37,6 +37,8 @@ class ZttMemEngineTlbScopeModule(outer: ZttMemEngineTlbScope) extends LazyModule
   eng.io.reqWdata := io.mem.reqWdata
   io.mem.reqReady := eng.io.reqReady
   io.mem.rdata := eng.io.rdata
+  io.mem.reqPageFault := eng.io.reqPageFault
+  io.mem.reqAccessFault := eng.io.reqAccessFault
   io.tlb.req.valid := t.req.valid
   io.tlb.req.bits := t.req.bits
   t.req.ready := io.tlb.req.ready
@@ -108,4 +110,62 @@ class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
       assert(got == BigInt("12345678", 16), s"translated read got=${got.toString(16)}")
     }
   }
+  "ZttMemEngine" should "report TLB page and access faults" in {
+    val scope = LazyModule(new ZttMemEngineTlbScope()(p))
+    test(scope.module) { dut =>
+      dut.io.mem.reqValid.poke(false.B)
+      dut.io.tlb.req.ready.poke(true.B)
+      dut.io.tlb.resp.valid.poke(false.B)
+      dut.io.tlb.resp.bits.paddr(0).poke(0.U)
+      dut.io.tlb.resp.bits.excp(0).pf.ld.poke(false.B)
+      dut.io.tlb.resp.bits.excp(0).pf.st.poke(false.B)
+      dut.io.tlb.resp.bits.excp(0).af.ld.poke(false.B)
+      dut.io.tlb.resp.bits.excp(0).af.st.poke(false.B)
+
+      def issueFault(write: Boolean, va: BigInt, cmd: UInt, pf: Boolean, af: Boolean): (Boolean, Boolean) = {
+        dut.io.mem.reqValid.poke(true.B)
+        dut.io.mem.reqWrite.poke(write.B)
+        dut.io.mem.reqAddr.poke(va.U)
+        dut.io.mem.reqWdata.poke(0.U)
+        var guard = 0
+        while (dut.io.tlb.req.valid.peek().litValue == 0 && guard < 200) {
+          dut.clock.step()
+          guard += 1
+        }
+        assert(dut.io.tlb.req.valid.peek().litToBoolean, "engine did not issue a TLB request")
+        dut.io.tlb.req.bits.cmd.expect(cmd)
+        dut.clock.step()
+        guard = 0
+        while (dut.io.tlb.resp.ready.peek().litValue == 0 && guard < 200) {
+          dut.clock.step()
+          guard += 1
+        }
+        dut.io.tlb.resp.valid.poke(true.B)
+        dut.io.tlb.resp.bits.paddr(0).poke(0x80000000L.U)
+        dut.io.tlb.resp.bits.excp(0).pf.ld.poke(pf.B)
+        dut.io.tlb.resp.bits.excp(0).pf.st.poke(false.B)
+        dut.io.tlb.resp.bits.excp(0).af.ld.poke(false.B)
+        dut.io.tlb.resp.bits.excp(0).af.st.poke(af.B)
+        dut.clock.step()
+        dut.io.tlb.resp.valid.poke(false.B)
+        guard = 0
+        while (dut.io.mem.reqReady.peek().litValue == 0 && guard < 500) {
+          dut.clock.step()
+          guard += 1
+        }
+        assert(dut.io.mem.reqReady.peek().litToBoolean, "faulted memory request did not complete")
+        val page = dut.io.mem.reqPageFault.peek().litToBoolean
+        val access = dut.io.mem.reqAccessFault.peek().litToBoolean
+        dut.io.mem.reqValid.poke(false.B)
+        dut.clock.step()
+        (page, access)
+      }
+
+      val (pf, af) = issueFault(write = false, va = 0x1000, cmd = TlbCmd.read, pf = true, af = false)
+      assert(pf && !af, s"expected page fault, got page=$pf access=$af")
+      val (pf2, af2) = issueFault(write = true, va = 0x1000, cmd = TlbCmd.write, pf = false, af = true)
+      assert(!pf2 && af2, s"expected access fault, got page=$pf2 access=$af2")
+    }
+  }
+
 }

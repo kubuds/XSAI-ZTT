@@ -14,8 +14,10 @@ import xscache.coupledL2.{MemBackTypeMM, MemBackTypeMMField, MemPageTypeNC, MemP
   * It turns the Ztt FU's valid/ready element protocol into one TL-UL
   * Get/PutPartial per element on the uncached L2 port.  Translation can be
   * enabled with a TlbRequestIO port; the default build keeps using the
-  * programmer-provided physical address.  PMP/access faults and ordering are
-  * still to be added before this is a production LSU path.
+  * programmer-provided physical address.  TLB page/access faults and TL
+  * denied/corrupt responses are reported through the memory port; PMP checks,
+  * ordering and replay are still to be added before this is a production LSU
+  * path.
   */
 class ZttMemEngine(val enableTranslation: Boolean = false)(implicit p: Parameters) extends LazyModule {
   val node = TLClientNode(Seq(TLMasterPortParameters.v1(
@@ -45,6 +47,8 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
   val wdataReg = Reg(UInt(32.W))
   val offsetReg = Reg(UInt(offsetBits.W))
   val rdataReg = Reg(UInt(32.W))
+  val pageFaultReg = RegInit(false.B)
+  val accessFaultReg = RegInit(false.B)
 
   val mask = edge.mask(addrReg, 2.U)
   val getA = edge.Get(0.U, addrReg, 2.U)._2
@@ -69,6 +73,8 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
 
   io.reqReady := state === respond
   io.rdata := rdataReg
+  io.reqPageFault := pageFaultReg
+  io.reqAccessFault := accessFaultReg
 
   val responseData = (bus.d.bits.data >> (offsetReg * 8.U))(31, 0)
 
@@ -103,6 +109,8 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
         writeReg := io.reqWrite
         wdataReg := io.reqWdata
         offsetReg := io.reqAddr(offsetBits - 1, 0)
+        pageFaultReg := false.B
+        accessFaultReg := false.B
         if (outer.enableTranslation) {
           state := tlbReq
         } else {
@@ -119,9 +127,21 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
     }
     is(tlbResp) {
       if (outer.enableTranslation) {
-        when(tlb.get.resp.valid) {
-          addrReg := tlb.get.resp.bits.paddr(0)
-          state := send
+        val t = tlb.get
+        val pf = t.resp.bits.excp(0).pf.ld || t.resp.bits.excp(0).pf.st ||
+          t.resp.bits.excp(0).gpf.ld || t.resp.bits.excp(0).gpf.st
+        val af = t.resp.bits.excp(0).af.ld || t.resp.bits.excp(0).af.st
+        when(t.resp.valid) {
+          when(af) {
+            accessFaultReg := true.B
+            state := respond
+          }.elsewhen(pf) {
+            pageFaultReg := true.B
+            state := respond
+          }.otherwise {
+            addrReg := t.resp.bits.paddr(0)
+            state := send
+          }
         }
       }
     }
@@ -132,8 +152,13 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
     }
     is(waitResponse) {
       when(bus.d.valid) {
-        rdataReg := responseData
-        state := respond
+        when(bus.d.bits.denied || bus.d.bits.corrupt) {
+          accessFaultReg := true.B
+          state := respond
+        }.otherwise {
+          rdataReg := responseData
+          state := respond
+        }
       }
     }
     is(respond) {

@@ -39,6 +39,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     val issueUnSet = Output(Bool())
     val issueMisaligned = Output(Bool())
     val issueStore = Output(Bool())
+    val issuePageFault = Output(Bool())
+    val issueAccessFault = Output(Bool())
 
     val gprWen = Output(Bool())
     val gprAddr = Output(UInt(5.W))
@@ -57,6 +59,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     val memReqAddr = Output(UInt(64.W))
     val memReqWdata = Output(UInt(32.W))
     val memRdata = Input(UInt(32.W))
+    val memPageFault = Input(Bool())
+    val memAccessFault = Input(Bool())
 
     val owned = Output(Bool())
     val un = Output(Bool())
@@ -80,6 +84,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
   val unSetReg = RegInit(false.B)
   val misalignedReg = RegInit(false.B)
   val storeReg = RegInit(false.B)
+  val pageFaultReg = RegInit(false.B)
+  val accessFaultReg = RegInit(false.B)
   val gprWenReg = RegInit(false.B)
   val gprAddrReg = RegInit(0.U(5.W))
   val gprDataReg = RegInit(0.U(64.W))
@@ -124,6 +130,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
   core.io.csrWdata := io.csrWdata
   core.io.memReqReady := io.memReqReady
   core.io.memRdata := io.memRdata
+  core.io.memPageFault := io.memPageFault
+  core.io.memAccessFault := io.memAccessFault
   core.io.dbgMWe := io.dbgMWe
   core.io.dbgMAddr := io.dbgMAddr
   core.io.dbgMData := io.dbgMData
@@ -144,6 +152,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     unSetReg := false.B
     misalignedReg := false.B
     storeReg := false.B
+    pageFaultReg := false.B
+    accessFaultReg := false.B
     gprWenReg := false.B
   }
 
@@ -161,6 +171,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
     unSetReg := core.io.memUnSet
     misalignedReg := core.io.memMisaligned
     storeReg := core.io.memReqWrite
+    pageFaultReg := core.io.memPageFaultOut
+    accessFaultReg := core.io.memAccessFaultOut
     gprWenReg := false.B
     state := doneState
   }
@@ -183,6 +195,8 @@ class ZttIssue(val p: ZttParams = ZttParams()) extends Module {
   io.issueUnSet := state === doneState && unSetReg
   io.issueMisaligned := state === doneState && misalignedReg
   io.issueStore := storeReg
+  io.issuePageFault := state === doneState && pageFaultReg
+  io.issueAccessFault := state === doneState && accessFaultReg
   io.gprWen := state === doneState && gprWenReg
   io.gprAddr := gprAddrReg
   io.gprData := gprDataReg

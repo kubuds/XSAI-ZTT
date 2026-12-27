@@ -75,6 +75,8 @@ class ExuBlockImp(
     port.reqWdata := exu.io.zttMem.get.reqWdata
     exu.io.zttMem.get.reqReady := port.reqReady
     exu.io.zttMem.get.rdata := port.rdata
+    exu.io.zttMem.get.reqPageFault := port.reqPageFault
+    exu.io.zttMem.get.reqAccessFault := port.reqAccessFault
   }
   val criticalErrors = exus.filter(_.wrapper.exuParams.needCriticalErrors).flatMap(exu => exu.getCriticalErrors)
   generateCriticalErrors()

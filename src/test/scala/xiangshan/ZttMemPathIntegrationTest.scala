@@ -45,6 +45,8 @@ class ZttMemPathScopeModule(outer: ZttMemPathScope) extends LazyModuleImp(outer)
   eng.io.reqWdata := fu.io.zttMem.get.reqWdata
   fu.io.zttMem.get.reqReady := eng.io.reqReady
   fu.io.zttMem.get.rdata := eng.io.rdata
+  fu.io.zttMem.get.reqPageFault := eng.io.reqPageFault
+  fu.io.zttMem.get.reqAccessFault := eng.io.reqAccessFault
 }
 
 class ZttMemPathIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {

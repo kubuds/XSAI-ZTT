@@ -101,6 +101,8 @@ class ZttMemPort extends Bundle {
   val reqAddr = Output(UInt(64.W))
   val reqWdata = Output(UInt(32.W))
   val rdata = Input(UInt(32.W))
+  val reqPageFault = Input(Bool())
+  val reqAccessFault = Input(Bool())
 }
 
 class FuncUnitIO(cfg: FuConfig)(implicit p: Parameters) extends XSBundle {
