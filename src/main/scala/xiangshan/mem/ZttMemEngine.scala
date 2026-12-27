@@ -6,16 +6,18 @@ import chisel3.util._
 import freechips.rocketchip.diplomacy.{IdRange, LazyModule, LazyModuleImp}
 import freechips.rocketchip.tilelink._
 import xiangshan.backend.fu.ZttMemPort
+import xiangshan.cache.mmu.{TlbCmd, TlbRequestIO}
 import xscache.coupledL2.{MemBackTypeMM, MemBackTypeMMField, MemPageTypeNC, MemPageTypeNCField}
 
 /** Interim single-beat Ztt memory endpoint.
   *
   * It turns the Ztt FU's valid/ready element protocol into one TL-UL
-  * Get/PutPartial per element on the uncached L2 port.  The current path uses
-  * the physical address directly; TLB translation, access faults and ordering
-  * are still to be added before this is a production LSU path.
+  * Get/PutPartial per element on the uncached L2 port.  Translation can be
+  * enabled with a TlbRequestIO port; the default build keeps using the
+  * programmer-provided physical address.  PMP/access faults and ordering are
+  * still to be added before this is a production LSU path.
   */
-class ZttMemEngine()(implicit p: Parameters) extends LazyModule {
+class ZttMemEngine(val enableTranslation: Boolean = false)(implicit p: Parameters) extends LazyModule {
   val node = TLClientNode(Seq(TLMasterPortParameters.v1(
     clients = Seq(TLMasterParameters.v1(
       "ztt-mem",
@@ -29,14 +31,16 @@ class ZttMemEngine()(implicit p: Parameters) extends LazyModule {
 
 class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
   val io = IO(Flipped(new ZttMemPort))
+  val tlb = if (outer.enableTranslation) Some(IO(new TlbRequestIO())) else None
 
   val (bus, edge) = outer.node.out.head
   val dataBits = bus.a.bits.data.getWidth
   val offsetBits = log2Ceil(dataBits / 8)
 
-  val idle :: send :: waitResponse :: respond :: Nil = Enum(4)
+  val idle :: tlbReq :: tlbResp :: send :: waitResponse :: respond :: Nil = Enum(6)
   val state = RegInit(idle)
   val addrReg = Reg(UInt(64.W))
+  val vaReg = Reg(UInt(64.W))
   val writeReg = Reg(Bool())
   val wdataReg = Reg(UInt(32.W))
   val offsetReg = Reg(UInt(offsetBits.W))
@@ -68,14 +72,57 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
 
   val responseData = (bus.d.bits.data >> (offsetReg * 8.U))(31, 0)
 
+  if (outer.enableTranslation) {
+    val t = tlb.get
+    t.req.valid := state === tlbReq
+    t.req.bits.vaddr := vaReg(t.req.bits.vaddr.getWidth - 1, 0)
+    t.req.bits.fullva := vaReg
+    t.req.bits.checkfullva := false.B
+    t.req.bits.cmd := Mux(writeReg, TlbCmd.write, TlbCmd.read)
+    t.req.bits.hyperinst := false.B
+    t.req.bits.hlvx := false.B
+    t.req.bits.size := 2.U
+    t.req.bits.kill := false.B
+    t.req.bits.memidx := 0.U.asTypeOf(t.req.bits.memidx)
+    t.req.bits.fromHwPrefetch := false.B
+    t.req.bits.no_translate := false.B
+    t.req.bits.pmp_addr := 0.U
+    t.req.bits.frm_mabuf := false.B
+    t.req.bits.debug.pc := 0.U
+    t.req.bits.debug.robIdx := 0.U.asTypeOf(t.req.bits.debug.robIdx)
+    t.req.bits.debug.isFirstIssue := false.B
+    t.req_kill := false.B
+    t.resp.ready := state === tlbResp
+  }
+
   switch(state) {
     is(idle) {
       when(io.reqValid) {
+        vaReg := io.reqAddr
         addrReg := io.reqAddr
         writeReg := io.reqWrite
         wdataReg := io.reqWdata
         offsetReg := io.reqAddr(offsetBits - 1, 0)
-        state := send
+        if (outer.enableTranslation) {
+          state := tlbReq
+        } else {
+          state := send
+        }
+      }
+    }
+    is(tlbReq) {
+      if (outer.enableTranslation) {
+        when(tlb.get.req.ready) {
+          state := tlbResp
+        }
+      }
+    }
+    is(tlbResp) {
+      if (outer.enableTranslation) {
+        when(tlb.get.resp.valid) {
+          addrReg := tlb.get.resp.bits.paddr(0)
+          state := send
+        }
       }
     }
     is(send) {

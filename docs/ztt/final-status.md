@@ -25,7 +25,7 @@ ROB integration described below.
 ## Test evidence
 
 - Standalone Ztt suite: 62/62.
-- XSAI Ztt integration suite: 57 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 58 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
@@ -43,9 +43,10 @@ ROB integration described below.
 
 ## Remaining/blocking work
 
-- **Virtual memory and ordering.**  `ZttMemEngine` currently sends the
-  programmer-provided address directly to the uncached L2 path.  It needs a
-  Ztt requestor in the DTLB, translation and PMP checking, access-fault/exception
+- **Virtual memory and ordering.**  `ZttMemEngine` now has an optional
+  `TlbRequestIO` and a translation state machine; a test maps a virtual address
+  through a stub TLB to a physical `TLRAM` address.  It still needs a Ztt
+  requestor in MemBlock's DTLB, PMP/PMA checking, access-fault/exception
   propagation, load/store ordering, replay and ROB cancellation.  The DTLB
   requestor count and its PTW/PMP/replace plumbing are fixed in MemBlock and
   require a cross-cutting change.

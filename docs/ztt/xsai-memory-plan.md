@@ -99,3 +99,18 @@ Remaining: move the engine onto the TLB/L1D data path (or add translation and
 fault handling in front), integrate load/store ordering, replay and exception
 semantics, replace the verification scratch memory, and rerun performance on
 the real path.
+
+
+## TLB translation port
+
+`ZttMemEngine` now has an optional `enableTranslation` parameter.  When true
+it exposes a `TlbRequestIO` and translates each Ztt request (virtual address,
+read/write command, 4-byte size) through a stub TLB before issuing the same TL
+Get/PutPartial.  `ZttMemEngineTlbTest` maps VA `0x1000` to PA `0x80000000`,
+writes through the translated path, reads it back, and checks the produced
+command and address.
+
+The port is **not yet connected to MemBlock's real DTLB**.  PMP/PMA checks,
+TLB exceptions, access faults, ordering, replay and ROB semantics are also not
+handled by this engine.  The default `ZttMemEngine()` still uses the physical
+address directly, so existing path tests remain unchanged.

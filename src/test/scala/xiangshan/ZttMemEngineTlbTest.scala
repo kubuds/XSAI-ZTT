@@ -1,0 +1,104 @@
+package xiangshan
+
+import chisel3._
+import chiseltest._
+import freechips.rocketchip.diplomacy.{AddressSet, BindingScope, LazyModule, LazyModuleImp}
+import freechips.rocketchip.tilelink.{TLBuffer, TLRAM}
+import org.chipsalliance.cde.config.Parameters
+import org.scalatest.flatspec.AnyFlatSpec
+import top.ZttConfig
+import xiangshan.backend.fu.ZttMemPort
+import xiangshan.cache.mmu.{TlbCmd, TlbRequestIO}
+import xiangshan.mem.ZttMemEngine
+
+class ZttMemEngineTlbScope()(implicit p: Parameters) extends LazyModule with BindingScope {
+  val engine = LazyModule(new ZttMemEngine(enableTranslation = true))
+  val ram = LazyModule(new TLRAM(
+    AddressSet(0x80000000L, 0xfff),
+    cacheable = false,
+    executable = false,
+    beatBytes = 8
+  ))
+  ram.node := TLBuffer() := engine.node
+  lazy val module = new ZttMemEngineTlbScopeModule(this)
+}
+
+class ZttMemEngineTlbScopeModule(outer: ZttMemEngineTlbScope) extends LazyModuleImp(outer) {
+  val io = IO(new Bundle {
+    val mem = Flipped(new ZttMemPort)
+    val tlb = new TlbRequestIO()
+  })
+  val eng = outer.engine.module
+  val _ = outer.ram.module
+  val t = eng.tlb.get
+  eng.io.reqValid := io.mem.reqValid
+  eng.io.reqWrite := io.mem.reqWrite
+  eng.io.reqAddr := io.mem.reqAddr
+  eng.io.reqWdata := io.mem.reqWdata
+  io.mem.reqReady := eng.io.reqReady
+  io.mem.rdata := eng.io.rdata
+  io.tlb.req.valid := t.req.valid
+  io.tlb.req.bits := t.req.bits
+  t.req.ready := io.tlb.req.ready
+  io.tlb.req_kill := t.req_kill
+  t.resp.valid := io.tlb.resp.valid
+  t.resp.bits := io.tlb.resp.bits
+  io.tlb.resp.ready := t.resp.ready
+}
+
+class ZttMemEngineTlbTest extends AnyFlatSpec with ChiselScalatestTester {
+  private val zttConfig = new ZttConfig(1)
+  implicit val p: Parameters = zttConfig.alterPartial({
+    case XSCoreParamsKey => zttConfig(XSTileKey).head
+  })
+
+  "ZttMemEngine" should "translate a virtual address through its TLB port" in {
+    val scope = LazyModule(new ZttMemEngineTlbScope()(p))
+    test(scope.module) { dut =>
+      dut.io.mem.reqValid.poke(false.B)
+      dut.io.tlb.req.ready.poke(true.B)
+      dut.io.tlb.resp.valid.poke(false.B)
+      dut.io.tlb.resp.bits.paddr(0).poke(0.U)
+
+      def issue(write: Boolean, va: BigInt, wdata: BigInt, cmd: UInt): BigInt = {
+        dut.io.mem.reqValid.poke(true.B)
+        dut.io.mem.reqWrite.poke(write.B)
+        dut.io.mem.reqAddr.poke(va.U)
+        dut.io.mem.reqWdata.poke(wdata.U)
+        var guard = 0
+        while (dut.io.tlb.req.valid.peek().litValue == 0 && guard < 200) {
+          dut.clock.step()
+          guard += 1
+        }
+        assert(dut.io.tlb.req.valid.peek().litToBoolean, "engine did not issue a TLB request")
+        dut.io.tlb.req.bits.vaddr.expect(va.U)
+        dut.io.tlb.req.bits.cmd.expect(cmd)
+        dut.clock.step()
+        guard = 0
+        while (dut.io.tlb.resp.ready.peek().litValue == 0 && guard < 200) {
+          dut.clock.step()
+          guard += 1
+        }
+        assert(dut.io.tlb.resp.ready.peek().litToBoolean, "engine did not wait for a TLB response")
+        dut.io.tlb.resp.valid.poke(true.B)
+        dut.io.tlb.resp.bits.paddr(0).poke(0x80000000L.U)
+        dut.clock.step()
+        dut.io.tlb.resp.valid.poke(false.B)
+        guard = 0
+        while (dut.io.mem.reqReady.peek().litValue == 0 && guard < 500) {
+          dut.clock.step()
+          guard += 1
+        }
+        assert(dut.io.mem.reqReady.peek().litToBoolean, "memory request did not complete")
+        val data = dut.io.mem.rdata.peek().litValue
+        dut.io.mem.reqValid.poke(false.B)
+        dut.clock.step()
+        data
+      }
+
+      issue(write = true, va = 0x1000, wdata = BigInt("12345678", 16), cmd = TlbCmd.write)
+      val got = issue(write = false, va = 0x1000, wdata = 0, cmd = TlbCmd.read)
+      assert(got == BigInt("12345678", 16), s"translated read got=${got.toString(16)}")
+    }
+  }
+}
