@@ -88,8 +88,11 @@ int main(int argc, char **argv) {
 
     if (memcpy_fn && exec_fn) {
       const uint64_t code_addr = 0x80000000ULL;
-      uint32_t ame_acquire_x1 = 0xa49000abU; // ame.acquire rd=x1
-      memcpy_fn(code_addr, &ame_acquire_x1, sizeof(ame_acquire_x1), true);
+      uint32_t code[] = {
+        0xa49000abU, // ame.acquire rd=x1
+        0xcc3021f3U, // csrr x3, ameown
+      };
+      memcpy_fn(code_addr, code, sizeof(code), true);
       ref_state_t run{};
       run.pc = code_addr;
       run.csr.privilegeMode = 3;
@@ -99,11 +102,15 @@ int main(int argc, char **argv) {
       regcpy(&run, true, false);
       std::vector<uint8_t> before(replay_size);
       replay_save_fn(before.data());
-      exec_fn(1);
+      exec_fn(2);
       ref_state_t after{};
       regcpy(&after, false, false);
-      if (after.pc != code_addr + 4) {
-        std::fprintf(stderr, "Ztt exec PC mismatch: got=%#lx exp=%#lx\n", after.pc, code_addr + 4);
+      if (after.pc != code_addr + 8) {
+        std::fprintf(stderr, "Ztt exec PC mismatch: got=%#lx exp=%#lx\n", after.pc, code_addr + 8);
+        errors++;
+      }
+      if (after.xrf.value[3] != 1) {
+        std::fprintf(stderr, "Ztt ameown CSR read mismatch: got=%#lx exp=1\n", after.xrf.value[3]);
         errors++;
       }
       std::vector<uint8_t> after_replay(replay_size);
@@ -112,7 +119,7 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "Ztt state did not change after ame.acquire\n");
         errors++;
       }
-      std::printf("Ztt exec: ame.acquire advanced PC and changed Ztt state\n");
+      std::printf("Ztt exec: ame.acquire/csrr ameown advanced PC and reported ownership\n");
     }
   }
   if (close_fn) close_fn();

@@ -79,8 +79,8 @@ make -C difftest CPU=XIANGSHAN CXX=g++ CC=gcc -j8
 ABI 测试使用 XSAI 生成的 `refproxy.h`/`difftest-state.h` 布局加载该
 共享库，执行 `difftest_init_v2(1400)`，检查 GPR/FPR/VRF/PC/CSR/FCSR/向量 CSR/
 trigger 状态往返，并在导出可选 AME replay 状态接口时做一次保存/恢复往返；
-随后通过 `difftest_memcpy`/`difftest_exec` 执行一条 `ame.acquire`，检查 PC
-推进和 Ztt 状态变化：
+随后通过 `difftest_memcpy`/`difftest_exec` 执行 `ame.acquire` 和
+`csrr x3, ameown`，检查 PC 推进、`x3=1` 和 Ztt 状态变化：
 
 ```bash
 cd "$XSAI"
@@ -100,7 +100,7 @@ g++ -std=c++17 \
 ```text
 sizeof(ref_state_t)=1400
 ame_replay_state_size=3232
-Ztt exec: ame.acquire advanced PC and changed Ztt state
+Ztt exec: ame.acquire/csrr ameown advanced PC and reported ownership
 v2 ABI round-trip errors=0
 ```
 
