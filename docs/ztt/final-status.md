@@ -26,7 +26,7 @@ ROB integration described below.
 ## Test evidence
 
 - Standalone Ztt suite: 62/62.
-- XSAI Ztt integration suite: 63 tests (run as classes; full 16-test
+- XSAI Ztt integration suite: 64 tests (run as classes; full 16-test
   `ZttIntegrationTest` passed in about 55 minutes).
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
