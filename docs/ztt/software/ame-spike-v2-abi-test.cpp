@@ -39,6 +39,7 @@ int main(int argc, char **argv) {
   in.vcsr.vl = 4;
   in.triggercsr.tselect = 2;
   in.triggercsr.tdata1 = 0x1234;
+  in.triggercsr.tinfo = 0x5678;
   std::printf("calling regcpy to ref\n"); std::fflush(stdout);
   regcpy(&in, DUT_TO_REF, false);
   std::printf("regcpy to ref returned\n"); std::fflush(stdout);
@@ -65,6 +66,8 @@ int main(int argc, char **argv) {
   check("vxrm", out.vcsr.vxrm, in.vcsr.vxrm);
   check("vl", out.vcsr.vl, in.vcsr.vl);
   check("tselect", out.triggercsr.tselect, in.triggercsr.tselect);
+  check("tdata1", out.triggercsr.tdata1, in.triggercsr.tdata1);
+  check("tinfo", out.triggercsr.tinfo, in.triggercsr.tinfo);
   if (close_fn) close_fn();
   dlclose(h);
   std::printf("v2 ABI round-trip errors=%d\n", errors);

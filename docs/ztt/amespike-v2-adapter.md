@@ -101,17 +101,19 @@ v2 ABI round-trip errors=0
 ```
 
 测试会检查输出中 `mstatus`/`sstatus` 被 Spike 归一化的固定位只比较
-`FS`/`VS` 位；`tdata1` 因 AME_spike 不支持 `sdtrig` 扩展而读取为
-type-15 值，未计入严格相等检查。`tselect`、GPR/FPR/VRF、PC、`mepc`、
-`mcause`、`fcsr` 和向量 CSR 字段均完成往返。
+`FS`/`VS` 位。适配层为 `tselect`/`tdata1`/`tinfo` 保存 v2 影子状态，
+因此三者现在均完成严格往返检查；但 AME_spike 仍不执行 Sdtrig 触发行为。
+`tselect`、GPR/FPR/VRF、PC、`mepc`、`mcause`、`fcsr`、向量 CSR 和 trigger
+状态均完成往返。
 
 ## 仍未完成
 
 - 尚未完成 XSAI 全核仿真器的构建、启动、负载加载和 Spike-vs-RTL
   Difftest 运行；
 - 尚未实现 AME 矩阵/M/Acc 的 `ref_ame_replay_state_*` 可选接口；
-- AME_spike 不支持 `sdtrig`，因此 trigger CSR 状态不能保证与 XSAI
-  全核状态一致；
+- AME_spike 不支持 Sdtrig 执行；v2 适配层现在保存/恢复
+  `tselect`/`tdata1`/`tinfo` 影子状态用于 ABI 同步，但调试触发行为本身
+  仍未实现；
 - 本次只验证了 `init_v2` 和 `regcpy` ABI，尚未在真实 XSAI 启动流程中
   验证 `difftest_exec`、内存加载和异常交互。
 

@@ -103,8 +103,8 @@ ROB integration described below.
   reached only 64 object files before being terminated by the environment (the
   local build also lacks sqlite3 headers, so ChiselDB was disabled).  Therefore
   `build/emu`, boot/load, and actual Spike-vs-RTL Difftest execution are still
-  missing.  AME matrix/M/Acc replay and trigger/SDTRIG state compatibility are
-  also still missing.
+  missing.  AME matrix/M/Acc replay and Sdtrig execution are also still missing;
+  the v2 adapter now preserves trigger CSR state in a shadow for ABI sync.
 - **Final performance.**  Full issue/ROB/cache/TLB latency has not been
   measured; current numbers are FU/ExeUnit/TL-path estimates.
 - **Verification memory.**  `ZttLocalMem` remains a verification-only scratch

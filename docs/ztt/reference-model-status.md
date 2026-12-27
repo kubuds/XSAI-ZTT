@@ -40,7 +40,7 @@
 
 - XSAI 全核仿真器构建、启动、负载加载和实际 Spike-vs-RTL Difftest 运行；
 - `ref_ame_replay_state_*` / AME 矩阵状态比较；
-- AME_spike 不支持 `sdtrig`，trigger CSR 状态尚不能保证与全核一致；
+- AME_spike 不支持 Sdtrig 执行；v2 适配层用影子状态保存/恢复 trigger CSR，但触发执行行为仍未实现；
 - 真实启动流程中的 `difftest_exec`、内存加载和异常交互验证。
 
 因此当前状态是“基础 v2 ABI 适配已实现并通过 ABI 单元测试”，而不是

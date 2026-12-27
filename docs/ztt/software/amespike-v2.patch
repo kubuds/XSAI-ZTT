@@ -28,6 +28,20 @@
    void memcpy_from_dut(reg_t dest, void* src, size_t n);
    void flash_cpy_from_dut(const uint8_t* src, size_t n);
    void debug_memcpy_from_dut(reg_t dest, void* src, size_t n);
+@@ -185,6 +188,13 @@
+   processor_t * const p;
+   state_t * const state;
+ 
++  // Keep the v2 ABI trigger-CSR state even when the reference model cannot
++  // execute the Sdtrig extension (Spike's tdata1 then reads a type-15 value).
++  bool trigger_shadow_valid = false;
++  uint64_t trigger_shadow_tselect = 0;
++  uint64_t trigger_shadow_tdata1 = 0;
++  uint64_t trigger_shadow_tinfo = 0;
++
+   const cfg_t *create_cfg();
+   const std::vector<std::pair<reg_t, abstract_device_t*>> create_devices();
+   sim_t *create_sim(const cfg_t *cfg);
 --- a/difftest/difftest.cc
 +++ b/difftest/difftest.cc
 @@ -18,6 +18,7 @@
@@ -67,10 +81,12 @@
    }
    if (!on_demand || vstate.vxrm->read() != ctx->vxrm) {
      vstate.vxrm->write_raw(ctx->vxrm);
-@@ -341,6 +342,142 @@
+@@ -339,6 +340,151 @@
+     state->csrmap[CSR_TINFO]->write(ctx->tinfo);
+   }
  #endif // CONFIG_DIFF_SDTRIG
- }
- 
++}
++
 +void DifftestRef::get_regs_v2(ame_ref_state_v2_t *ctx) {
 +  diff_context_t old{};
 +  get_regs(&old);
@@ -132,6 +148,11 @@
 +  ctx->triggercsr.tselect = old.tselect;
 +  ctx->triggercsr.tdata1 = old.tdata1;
 +  ctx->triggercsr.tinfo = old.tinfo;
++  if (trigger_shadow_valid) {
++    ctx->triggercsr.tselect = trigger_shadow_tselect;
++    ctx->triggercsr.tdata1 = trigger_shadow_tdata1;
++    ctx->triggercsr.tinfo = trigger_shadow_tinfo;
++  }
 +}
 +
 +void DifftestRef::set_regs_v2(ame_ref_state_v2_t *ctx, bool on_demand) {
@@ -204,13 +225,15 @@
 +  old.tselect = ctx->triggercsr.tselect;
 +  old.tdata1 = ctx->triggercsr.tdata1;
 +  old.tinfo = ctx->triggercsr.tinfo;
++  trigger_shadow_tselect = ctx->triggercsr.tselect;
++  trigger_shadow_tdata1 = ctx->triggercsr.tdata1;
++  trigger_shadow_tinfo = ctx->triggercsr.tinfo;
++  trigger_shadow_valid = true;
 +  set_regs(&old, on_demand);
-+}
-+
+ }
+ 
  void DifftestRef::memcpy_from_dut(reg_t dest, void* src, size_t n) {
-   while (n) {
-     char *base = sim->addr_to_mem(dest);
-@@ -572,11 +709,19 @@
+@@ -572,11 +718,19 @@
    }
  }
  
@@ -234,7 +257,7 @@
    }
  }
  
-@@ -609,6 +754,21 @@
+@@ -609,6 +763,21 @@
  }
  
  void difftest_init(int port) {

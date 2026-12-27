@@ -381,7 +381,7 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest
    或全核性能测量。
 6. **DiffTest 参考模型**：AME_spike 已实现基础 v2 ABI 适配层并通过
    ABI 往返测试，但尚未完成全核启动/加载和真实 Spike-vs-RTL Difftest；
-   AME replay、矩阵/M/Acc 状态以及 trigger/SDTRIG 兼容性仍未完成。
+   AME replay、矩阵/M/Acc 状态仍未完成；trigger CSR 状态已由 v2 适配层影子保存，但 Sdtrig 执行尚未支持。
 7. **mstatus.MS 全路径**：decode 拒绝和 `MstatusModule` 的
    Initial→Dirty 测试已经完成，但真实 Rename→ROB→CSR 全流程的行为测试
    仍缺少。

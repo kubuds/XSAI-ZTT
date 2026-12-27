@@ -691,8 +691,8 @@ queue/ROB 全路径 功能验证。</li>
 elaboration，未完成全核功能仿真 或全核性能测量。</li>
 <li><strong>DiffTest 参考模型</strong>：AME_spike 已实现基础 v2 ABI
 适配层并通过 ABI 往返测试，但尚未完成全核启动/加载和真实 Spike-vs-RTL
-Difftest； AME replay、矩阵/M/Acc 状态以及 trigger/SDTRIG
-兼容性仍未完成。</li>
+Difftest； AME replay、矩阵/M/Acc 状态仍未完成；trigger CSR 状态已由 v2
+适配层影子保存，但 Sdtrig 执行尚未支持。</li>
 <li><strong>mstatus.MS 全路径</strong>：decode 拒绝和
 <code>MstatusModule</code> 的 Initial→Dirty 测试已经完成，但真实
 Rename→ROB→CSR 全流程的行为测试 仍缺少。</li>
