@@ -95,6 +95,15 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   `0x0da335032b302680`, bringing readback coverage to 122/138.  The test
   deliberately uses bit-exact special values; wide-range approximation
   accuracy remains covered by tolerant unit tests rather than Difftest.
+- Full-core management/ownership state test: `ztt-mgmt-state.elf` covers all
+  six management instructions (acquire/release, get/set M and Acc datatypes),
+  capability/ownership/type CSRs, invalid-descriptor acquire, already-owned
+  acquire, and release/re-acquire reset.  It passes Difftest at `-C 8000`
+  (self-checking branches, no checksum).  The test exposed and fixed a bug
+  where Ztt CSR reads incorrectly marked `mstatus.MS` dirty; the fix also
+  aligns CSR write detection with rs1/zimm field semantics.  After rebuilding,
+  the new test and all previous full-core tests pass; readback coverage is
+  128/138, with only the 10 memory-layout instructions remaining.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
@@ -145,9 +154,10 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   acquire/msettyp/release smoke, int32 Ztt load/store, one- and
   four-iteration int32 4x4 GEMMs, the 51-case integer 1D sweep, the 30-case
   M-destination sweep, the 11-case Acc/2D/packed sweep, the 10-case FP32
-  frint/scale sweep, the 12-case FP32 trans/derived sweep and all eight
-  debug-move encodings.  They do not yet run all 138 encodings, FP32 GEMM, a
-  kernel, OpenBLAS, llama.cpp or a multi-core workload.
+  frint/scale sweep, the 12-case FP32 trans/derived sweep, the 6-case
+  management/ownership state test and all eight debug-move encodings.  They
+  do not yet run all 138 encodings, FP32 GEMM, a kernel, OpenBLAS, llama.cpp
+  or a multi-core workload.
 - **DTLB/PMP/exception end-to-end coverage.**  The dedicated Ztt DTLB
   requestor, PMP requestor, TL denied/corrupt handling and Ztt exception vector
   are implemented and covered at module/engine/ExeUnit/elaboration level.

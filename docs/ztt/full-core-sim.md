@@ -160,8 +160,8 @@ Core 0: Host time spent: 51,147ms
 
 在原冒烟基础上，后续补充了 int32 Ztt 访存、int32 4x4 GEMM 全核用例，以及
 整数 1D 指令扫频、M 目的寄存器整数指令扫频、Acc/2D/packed 指令扫频、
-FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频和 move 字段测试；
-完整结果、复现用例与资源需求记录在
+FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有权状态
+测试和 move 字段测试；完整结果、复现用例与资源需求记录在
 [full-core-memory-validation.md](full-core-memory-validation.md) 和
 [full-core-instruction-sweep.md](full-core-instruction-sweep.md)。要点：
 
@@ -177,6 +177,11 @@ FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频和 move 字段�
   `0xbc78cf1704018f01` 和 `0x0da335032b302680`。第一批用例发现了
   `mmove*.m.x`/`mmove*.x.m` 的源字段顺序错误并已修复，细节见
   [full-core-instruction-sweep.md](full-core-instruction-sweep.md)。
+- 新增 `ztt-mgmt-state.elf`，分支自检 acquire/release、6 个管理指令、
+  ownership/type CSRs 和状态转换；它发现并修复了 Ztt CSR 读操作误置
+  `mstatus.MS` Dirty 的问题，并修正了 CSR 写语义。重建模型后该测试和
+  之前全部全核用例均通过；当前读值扫频覆盖 128/138 条，仅剩 10 条内存
+  布局指令。
 - Ztt store 能被 Ztt load 路径看到，但预热过的标量 L1D 行会保留旧值；
   `ztt-mem-store-i32-scalar.S` 是未做 cache maintenance 的失败控制用例。
   当前 Ztt 内存路径仍是 `uncache_xbar` 的非缓存 L2 路径，尚未与标量

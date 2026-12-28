@@ -238,16 +238,50 @@ rebuilt `ZttDifftestConfig`/单核模型）：
 |---|---|
 | `build/ztt-sweep-fpmath.elf` | `-C 40000`，RC 0，pc `0x80000594`（`pass_loop`），`instrCnt=16279`，host 463.4 s；checksum `0x0da335032b302680` |
 
-## 8. 仍未完成
+## 8. 第六批：管理与所有权状态（6 条）
 
-- 累计读值自检覆盖 122 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
+`docs/ztt/software/ztt-mgmt-state.S` 是手写、分支自检的 bare-metal 用例，
+覆盖 `ame.acquire`、`ame.release`、`agettyp`、`asettyp`、`mgettyp`、
+`msettyp` 以及管理状态：
+
+- acquire 前读取 `amenlen=4`、`ameudsz=32`、`ameown=0`；
+- 非法 descriptor 的 acquire 返回 BAD_DESC（8）且不改变 ownership；
+- 合法 acquire 返回 GRANTED（1）并置位 `ameown`；
+- `amestype` CSR 的读/写，`msettyp`/`mgettyp` 与 `asettyp`/`agettyp`；
+- 已持有所有权时再次 acquire 仍返回 GRANTED 且保持状态；
+- release 清 ownership；再次 acquire 后状态确实回到初始零值。
+
+该测试首次运行暴露了一个 RTL 状态脏标记问题：读取 `amenlen` 后
+`mstatus.MS` 被标成 Dirty，而参考模型只在实际写入可写 Ztt CSR
+（CC2/CC4/CC5/800）时置 Dirty。根因是 `ZttStateDirty.mayModify` 把
+所有 `FuType.ztt` 的 CSR 指令都当成可能修改状态。修复内容：
+
+- `ztt/src/main/scala/ztt/ZttStateDirty.scala` 按 CSR 目标是否可写、
+  以及 CSRRS/CSRRC/立即数形式是否带写语义来分类；
+- `ztt/src/main/scala/ztt/ZttCore.scala` 的 `csrWrite` 改为按
+  rs1/zimm 字段判断写语义（CSRRW/CSRRWI 总是写；CSRRS/CSRRC 及立即数
+  形式在字段非零时写），即使寄存器运行时值为零也按写处理；
+- 扩展 `ZttStateDirtyTest` 和 `ZttCsrIntegrationTest`，本地 5 个定向测试
+  通过。
+
+全核结果（重建 `ZttDifftestConfig` 模型并重做 `-O1` MEFreeList 变通）：
+
+| 测试 | 结果 |
+|---|---|
+| `build/ztt-mgmt-state.elf` | `-C 8000`，RC 0，pc `0x800001c0`（`pass_loop`），`instrCnt=1930`，host 79.9 s；无 checksum，全部结果由分支自检 |
+
+重建后重跑既有全部全核用例：`ztt-smoke`、`ztt-move-fields`、
+`ztt-high-read`、`ztt-sweep-int1d`、`ztt-sweep-mperm`、`ztt-sweep-acc`、
+`ztt-sweep-fpscale`、`ztt-sweep-fpmath`、三个 int32 memory 用例、
+`ztt-gemm-i32-one`、`ztt-gemm-i32-four`，均 RC 0、无 Difftest mismatch。
+
+## 9. 仍未完成
+
+- 累计读值自检覆盖 128 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
   整数指令、11 条 Acc/2D/packed 指令、10 条 FP32 frint/scale 指令、
-  12 条 FP32 trans/derived 指令）。尚未进入该读值扫频的 16 条为：管理
-  指令 6 条、内存指令 10 条；其中部分已在既有短冒烟、访存、GEMM 或
-  单元/集成测试中出现。
-  - 管理：`ame.acquire`、`ame.release`、`agettyp`、`asettyp`、`mgettyp`、
-    `msettyp`；
-  - 内存：`{mls,mss}.{rm,1r,cm,st,tst}`。
+  12 条 FP32 trans/derived 指令、6 条管理指令）。尚未进入该读值扫频的
+  10 条为内存指令 `{mls,mss}.{rm,1r,cm,st,tst}`；其中部分已在现有
+  内存/GEMM/单元测试中出现。
 - 尚未加入全核关键异常、边界和状态转换的集中用例（非法/UN/越界索引、
   未持有所有权、错位访存、CSR 只读、MS 状态转换等）。
 - 当前 XSAI 的 Ztt 算术和 `ZttMem` 仍主要支持 int32，FP32 2D/访存尚未
