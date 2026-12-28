@@ -195,8 +195,9 @@ FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有�
   一个有效的全核读值/自检用例；是否有一个单次串联全部指令的长负载仍属
   后续工作。
 - 新增 `ztt-exceptions.elf`，用检查 `mcause`/`mepc` 的 trap handler 覆盖
-  6 个预期非法 trap（无所有权 Ztt/状态 CSR、MS off、只读 CSRRW/CSRRS、
-  Acc4 越界），并检查 M15/Acc3 合法边界和 unsupported-tuple UN。它发现
+  10 个预期非法 trap（无所有权 Ztt/状态 CSR、MS off、只读 CSR 的
+  CSRRW/CSRRS/CSRRC/立即数写形式、Acc4 越界），并检查 M15/Acc3 合法边界和
+  unsupported-tuple UN。它发现
   并修复了执行单元非法指令的 `mtval` 为 0 的问题（NewCSR 在
   `TrapInstMod` 无记录时回退到 ROB trap 指令）；重建后全部 16 个全核用例
   通过。错位 Ztt 访存（mtval 路径缺失）、M 索引越界（参考为 32 个 M

@@ -11,9 +11,10 @@
  *   3. mstatus.MS off (while unowned, using a normally
  *      ownership-free capability CSR read)             -> illegal (2)
  *   4. CSRRW to read-only amenlen                      -> illegal (2)
- *   5. CSRRS write attempt to amenlen with rs1 field
- *      non-zero but X[rs1] == 0                         -> illegal (2)
- *   6. Out-of-range Acc index (Acc4)                    -> illegal (2)
+ *   5. CSRRS/CSRRC write attempt to amenlen with rs1
+ *      field non-zero but X[rs1] == 0                   -> illegal (2)
+ *   6. CSRRWI/CSRRSI/CSRRCI write attempts to amenlen  -> illegal (2)
+ *   7. Out-of-range Acc index (Acc4)                    -> illegal (2)
  * Then, without a trap, a mismatched madd.ew datatype tuple sets
  * amestatus.UN, leaves the destination unchanged, and clearing amestatus
  * clears UN.
@@ -83,14 +84,32 @@ _start:
 .Ltrap_ro_csrrw:
     .word   0xcc001073              # csrw amenlen, x0
 
-    # 5. CSRRS with a non-zero rs1 field, although X[1] is zero.
+    # 5. CSRRS/CSRRC with a non-zero rs1 field, although X[1] is zero.
     lla     x24, .Ltrap_ro_csrrs
     li      x25, 2
     li      x1, 0
 .Ltrap_ro_csrrs:
     .word   0xcc00a3f3              # csrrs x7, amenlen, x1
+    lla     x24, .Ltrap_ro_csrrc
+    li      x25, 2
+.Ltrap_ro_csrrc:
+    .word   0xcc00b3f3              # csrrc x7, amenlen, x1
 
-    # 6. Out-of-range Acc index (Acc4).  The deployed AME_spike reference
+    # 6. Immediate CSR write forms with a non-zero field.
+    lla     x24, .Ltrap_ro_csrrwi
+    li      x25, 2
+.Ltrap_ro_csrrwi:
+    .word   0xcc00d3f3              # csrrwi x7, amenlen, 1
+    lla     x24, .Ltrap_ro_csrrsi
+    li      x25, 2
+.Ltrap_ro_csrrsi:
+    .word   0xcc00e3f3              # csrrsi x7, amenlen, 1
+    lla     x24, .Ltrap_ro_csrrci
+    li      x25, 2
+.Ltrap_ro_csrrci:
+    .word   0xcc00f3f3              # csrrci x7, amenlen, 1
+
+    # 7. Out-of-range Acc index (Acc4).  The deployed AME_spike reference
     # has 32 M registers while this XSAI baseline has 16, so M-index OOB
     # cannot be compared against that reference; Acc4 is out of range in both.
     lla     x24, .Ltrap_oob
@@ -116,7 +135,7 @@ _start:
     li      x8, 0
     bne     x7, x8, fail_loop
 
-    li      x8, 6
+    li      x8, 10
     bne     x23, x8, fail_loop
 
     .word   0xa4a0002b              # ame.release

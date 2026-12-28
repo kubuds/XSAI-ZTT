@@ -10,7 +10,7 @@
 
 `docs/ztt/software/ztt-exceptions.S` 设置 `mtvec` 指向一个同步异常
 handler。handler 检查 `mcause` 和 `mepc`，把 `mepc` 加 4 后 `mret`，
-并在寄存器 x23 中累计 trap 次数；测试结束时要求恰好 6 次。
+并在寄存器 x23 中累计 trap 次数；测试结束时要求恰好 10 次。
 
 覆盖的 trap 和边界：
 
@@ -19,9 +19,10 @@ handler。handler 检查 `mcause` 和 `mepc`，把 `mepc` 加 4 后 `mret`，
 3. 未持有所有权时关闭 `mstatus.MS`，再读本来允许无所有权访问的
    `ameown`：非法指令。这样 isolate 了 decode 侧的 MS-off 检查；
 4. 持有所有权时写只读 `amenlen`（CSRRW）：非法指令；
-5. 持有所有权时 `csrrs x7, amenlen, x1`，其中 rs1 字段为 x1、但 x1=0：
-   按 CSR 写语义仍应非法；该用例验证了 CSRRS/CSRRC 字段语义修复；
-6. `asettyp Acc4` 越界 Acc 索引：非法指令。
+5. 持有所有权时 `csrrs`/`csrrc x7, amenlen, x1`，其中 rs1 字段为 x1、
+   但 x1=0：按 CSR 写语义仍应非法；该用例验证了 CSRRS/CSRRC 字段语义修复；
+6. `csrrwi`/`csrrsi`/`csrrci` 写只读 `amenlen`（zimm 非零）：非法指令；
+7. `asettyp Acc4` 越界 Acc 索引：非法指令。
 
 未触发 trap 的边界/状态检查：
 
@@ -36,7 +37,7 @@ handler。handler 检查 `mcause` 和 `mepc`，把 `mepc` 加 4 后 `mret`，
 
 | 测试 | 结果 |
 |---|---|
-| `build/ztt-exceptions.elf` | `-C 12000`，RC 0，pc `0x80000134`（`pass_loop`），`instrCnt=3823`，host 122.3 s；无 checksum，trap 次数和结果由分支自检 |
+| `build/ztt-exceptions.elf` | `-C 12000`，RC 0，pc `0x80000174`（`pass_loop`），`instrCnt=3699`，host 109.9 s；无 checksum，trap 次数和结果由分支自检 |
 
 含该用例在内，重建后 16 个全核用例全部 RC 0、无 Difftest mismatch：
 smoke、move、high-read、五个指令扫频、三个基础 int32 memory 用例、两个

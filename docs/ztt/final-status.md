@@ -112,10 +112,11 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   branches (no checksum).  All 138 Ztt instruction encodings now have at least
   one valid full-core readback/self-check case.
 - Full-core exception/boundary state test: `ztt-exceptions.elf` uses a
-  `mcause`/`mepc`-checking trap handler for six expected illegal traps
+  `mcause`/`mepc`-checking trap handler for ten expected illegal traps
   (unowned Ztt operation, unowned state-CSR read, MS-off capability-CSR read,
-  read-only CSRRW, read-only CSRRS with a non-zero rs1 field, Acc4 out of
-  range), plus legal M15/Acc3 boundaries and an unsupported-tuple UN check.
+  read-only CSRRW, CSRRS/CSRRC with a non-zero rs1 field, CSRRWI/CSRRSI/
+  CSRRCI write forms, and Acc4 out of range), plus legal M15/Acc3 boundaries
+  and an unsupported-tuple UN check.
   It passes Difftest at `-C 12000` (self-checking branches, no checksum).  It
   found and fixed `mtval=0` for illegal instructions reported by an execution
   unit: NewCSR now falls back to the ROB trap instruction when
