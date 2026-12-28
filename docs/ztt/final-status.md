@@ -102,8 +102,15 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   (self-checking branches, no checksum).  The test exposed and fixed a bug
   where Ztt CSR reads incorrectly marked `mstatus.MS` dirty; the fix also
   aligns CSR write detection with rs1/zimm field semantics.  After rebuilding,
-  the new test and all previous full-core tests pass; readback coverage is
-  128/138, with only the 10 memory-layout instructions remaining.
+  the new test and all previous full-core tests pass; that batch brought
+  readback coverage to 128/138.
+- Full-core memory-layout sweep: `ztt-mem-layouts.elf` covers the five loads
+  (`mls.1r/rm/cm/st/tst`) and five stores (`mss.1r/rm/cm/st/tst`) with row,
+  column, 32-byte strided and transposed-strided layouts.  It checks all 16 M
+  elements and, after `cbo.inval`, all expected scalar memory words including
+  strided gap sentinels.  It passes Difftest at `-C 40000` with self-checking
+  branches (no checksum).  All 138 Ztt instruction encodings now have at least
+  one valid full-core readback/self-check case.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
@@ -155,9 +162,12 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   four-iteration int32 4x4 GEMMs, the 51-case integer 1D sweep, the 30-case
   M-destination sweep, the 11-case Acc/2D/packed sweep, the 10-case FP32
   frint/scale sweep, the 12-case FP32 trans/derived sweep, the 6-case
-  management/ownership state test and all eight debug-move encodings.  They
-  do not yet run all 138 encodings, FP32 GEMM, a kernel, OpenBLAS, llama.cpp
-  or a multi-core workload.
+  management/ownership state test, the 10-case memory-layout sweep and all
+  eight debug-move encodings.  All 138 encodings now have at least one valid
+  full-core case, but there is no single long workload containing all 138
+  instructions, expected-trap exception/boundary coverage is still missing,
+  and FP32 GEMM, a kernel, OpenBLAS/llama.cpp and multi-core workloads have
+  not been run.
 - **DTLB/PMP/exception end-to-end coverage.**  The dedicated Ztt DTLB
   requestor, PMP requestor, TL denied/corrupt handling and Ztt exception vector
   are implemented and covered at module/engine/ExeUnit/elaboration level.

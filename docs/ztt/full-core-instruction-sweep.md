@@ -1,10 +1,11 @@
-# Ztt 全核整数指令扫频与 move 源字段修复
+# Ztt 全核指令与内存布局扫频及源字段/状态修复
 
 日期：2026-12-28
 
-本文记录全核 `ZttDifftestConfig` 上第一批成组 Ztt 指令扫频，以及在扫频和
-独立验证中发现的 `mmove*.m.x` / `mmove*.x.m` 源字段顺序错误。旧全核构建
-的冒烟和内存用例没有覆盖 `mmove*.m.x` 的字段语义，直到本批用例才暴露。
+本文记录全核 `ZttDifftestConfig` 上按批次覆盖全部 138 条 Ztt 指令的自检，
+以及验证中发现的 `mmove*.m.x` / `mmove*.x.m` 源字段顺序错误和 Ztt CSR
+状态脏标记问题。旧全核构建的冒烟和内存用例没有覆盖 `mmove*.m.x` 的
+字段语义，直到本批用例才暴露。
 
 ## 1. 新增用例
 
@@ -275,16 +276,38 @@ rebuilt `ZttDifftestConfig`/单核模型）：
 `ztt-sweep-fpscale`、`ztt-sweep-fpmath`、三个 int32 memory 用例、
 `ztt-gemm-i32-one`、`ztt-gemm-i32-four`，均 RC 0、无 Difftest mismatch。
 
-## 9. 仍未完成
+## 9. 第七批：内存布局（10 条）
 
-- 累计读值自检覆盖 128 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
-  整数指令、11 条 Acc/2D/packed 指令、10 条 FP32 frint/scale 指令、
-  12 条 FP32 trans/derived 指令、6 条管理指令）。尚未进入该读值扫频的
-  10 条为内存指令 `{mls,mss}.{rm,1r,cm,st,tst}`；其中部分已在现有
-  内存/GEMM/单元测试中出现。
-- 尚未加入全核关键异常、边界和状态转换的集中用例（非法/UN/越界索引、
-  未持有所有权、错位访存、CSR 只读、MS 状态转换等）。
-- 当前 XSAI 的 Ztt 算术和 `ZttMem` 仍主要支持 int32，FP32 2D/访存尚未
-  实现；16 轮 FP32/大负载仍受此限制。
+`docs/ztt/software/ztt-mem-layouts.S` 是手写、分支自检的 bare-metal 用例，
+覆盖 `mls.1r/rm/cm/st/tst` 和 `mss.1r/rm/cm/st/tst`：
+
+- 5 种 load 分别从 row-major、column-major、32-byte stride 行段和
+  transposed-stride 列段读出逻辑方阵 1..16，再用 `mmove32.x.m` 检查
+  M0 的全部 16 个元素；
+- 5 种 store 先把 M0 填为 1..16，再写入私有输出缓冲区（stride 布局使用
+  32 字节 stride），对输出行发出 `cbo.inval` 后用标量 load 检查全部期望字。
+  strided 输出还检查未写入的 gap 字仍保持 sentinel，确认没有越界写；
+- 该测试也用带 `_zicbom` 的 AME_spike 运行验证；全核侧因 Ztt store 走
+  非缓存路径，使用同样的 `cbo.inval` 维护步骤。
+
+全核结果（重建 `ZttDifftestConfig` 模型并重做 `-O1` MEFreeList 变通）：
+
+| 测试 | 结果 |
+|---|---|
+| `build/ztt-mem-layouts.elf` | `-C 40000`，RC 0，pc `0x8000022c`（`pass_loop`），`instrCnt=12046`，host 368.5 s；无 checksum，全部结果由分支自检 |
+
+## 10. 仍未完成
+
+- 指令级读值自检已覆盖 138/138 条。但还没有一个单次运行中串联全部指令
+  的长负载；仍需优先补：
+  - 以预期 trap/UN 行为为主的全核关键异常、边界和状态转换用例：
+    未持有所有权执行 Ztt、`mstatus.MS` off、非法/越界 M/Acc 索引、
+    unsupported type 置 `amestatus.UN`、只读 CSR 写、错位访存等。
+    管理测试目前覆盖的是合法 ownership 和状态转换；
+  - 更大的单次 Ztt 软件负载（例如 16 轮 int32 GEMM 的全核版本）、
+    FP32 2D/访存、kernel/OpenBLAS/llama.cpp 和多核负载，以及对应的
+    性能/依赖/最小资源需求记录。
+- 当前 XSAI 的 Ztt 2D 算术和 `ZttMem` 仍主要支持 int32，FP32 2D/访存
+  尚未实现；更大 FP32/多核负载仍受此限制。
 - 全核模型仍需要 `VSimTop_MEFreeList__0.cpp` 的 `-O1` 构建变通；生成
   表达式/构建规则尚未固化为可复现脚本。

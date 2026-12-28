@@ -143,9 +143,10 @@ Core 0: Host time spent: 51,147ms
 
 ## 6. 当前仍未覆盖的范围
 
-- 最初的冒烟运行只覆盖一个核心上的短 ELF；后续新增的 int32 内存/GEMM
-  验证见第 7 节，仍未运行完整的 138 条 Ztt 指令负载、FP32 GEMM、多核
-  启动、内核或 OpenBLAS/llama.cpp 等大负载；
+- 最初的冒烟运行只覆盖一个核心上的短 ELF；后续新增的 int32 内存/GEMM、
+  各指令扫频和内存布局验证见第 7 节，已覆盖全部 138 条编码，但尚无单次
+  串联全部指令的长负载，也尚未运行 FP32 GEMM、多核启动、内核或
+  OpenBLAS/llama.cpp 等大负载；
 - 全核 PMP/PMA、TLB 异常和访存异常路径仍主要依靠模块级测试，尚未
   在本次全核冒烟中逐项覆盖；
 - AME_spike 的 Ztt M/Acc 内部寄存器状态不在标准 `ref_state_t` 中；
@@ -161,7 +162,7 @@ Core 0: Host time spent: 51,147ms
 在原冒烟基础上，后续补充了 int32 Ztt 访存、int32 4x4 GEMM 全核用例，以及
 整数 1D 指令扫频、M 目的寄存器整数指令扫频、Acc/2D/packed 指令扫频、
 FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有权状态
-测试和 move 字段测试；完整结果、复现用例与资源需求记录在
+测试、内存布局测试和 move 字段测试；完整结果、复现用例与资源需求记录在
 [full-core-memory-validation.md](full-core-memory-validation.md) 和
 [full-core-instruction-sweep.md](full-core-instruction-sweep.md)。要点：
 
@@ -180,8 +181,13 @@ FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有�
 - 新增 `ztt-mgmt-state.elf`，分支自检 acquire/release、6 个管理指令、
   ownership/type CSRs 和状态转换；它发现并修复了 Ztt CSR 读操作误置
   `mstatus.MS` Dirty 的问题，并修正了 CSR 写语义。重建模型后该测试和
-  之前全部全核用例均通过；当前读值扫频覆盖 128/138 条，仅剩 10 条内存
-  布局指令。
+  之前全部全核用例均通过。
+- 新增 `ztt-mem-layouts.elf`，覆盖 `mls/mss` 的 `1r/rm/cm/st/tst` 10 条
+  内存指令：load 检查 M0 全部 16 个元素，store 在 `cbo.inval` 后标量检查
+  全部期望数据字（包括 strided gap sentinel）。该测试在带 `_zicbom` 的
+  AME_spike 和全核 Difftest 上均通过。至此 138/138 条 Ztt 编码均有至少
+  一个有效的全核读值/自检用例；是否有一个单次串联全部指令的长负载、
+  以及预期 trap/UN 异常用例仍属后续工作。
 - Ztt store 能被 Ztt load 路径看到，但预热过的标量 L1D 行会保留旧值；
   `ztt-mem-store-i32-scalar.S` 是未做 cache maintenance 的失败控制用例。
   当前 Ztt 内存路径仍是 `uncache_xbar` 的非缓存 L2 路径，尚未与标量
