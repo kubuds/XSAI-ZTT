@@ -830,13 +830,20 @@ class NewCSR(implicit val p: Parameters) extends Module
   trapEntryHSEvent.valid  := hasTrap && entryPrivState.isModeHS && !entryDebugMode && !debugMode && !isRnmiTrap && mnstatus.regOut.NMIE
   trapEntryVSEvent.valid  := hasTrap && entryPrivState.isModeVS && !entryDebugMode && !debugMode && !isRnmiTrap && mnstatus.regOut.NMIE
 
+  // Illegal instructions detected by an execution unit (for example the Ztt
+  // FU) do not pass through TrapInstMod.  The ROB carries the faulting
+  // instruction in its trap record; use it as the mtval fallback.
+  val robTrapInst = Wire(ValidIO(UInt(InstWidth.W)))
+  robTrapInst.valid := io.fromRob.trap.valid
+  robTrapInst.bits := io.fromRob.trap.bits.instr
+
   Seq(trapEntryMEvent, trapEntryMNEvent, trapEntryHSEvent, trapEntryVSEvent, trapEntryDEvent).foreach { eMod =>
     eMod.in match {
       case in: TrapEntryEventInput =>
         in.causeNO := trapHandleMod.io.out.causeNO
         in.trapPc := trapPC
         in.trapPcGPA := trapPCGPA // only used by trapEntryMEvent & trapEntryHSEvent
-        in.trapInst := io.trapInst
+        in.trapInst := Mux(io.trapInst.valid, io.trapInst, robTrapInst)
         in.fetchMalTval := io.fetchMalTval
         in.isCrossPageIPF := trapIsCrossPageIPF
         in.isHls := trapIsHls
