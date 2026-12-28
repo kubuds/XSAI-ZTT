@@ -101,7 +101,10 @@ class ZttMemEngineImp(outer: ZttMemEngine) extends LazyModuleImp(outer) {
     t.req.bits.debug.robIdx := 0.U.asTypeOf(t.req.bits.debug.robIdx)
     t.req.bits.debug.isFirstIssue := false.B
     t.req_kill := false.B
-    t.resp.ready := state === tlbResp
+    // TLBNonBlock requires non-block requestors to keep resp.ready high even
+    // when no request is outstanding.  The engine consumes the response only
+    // in tlbResp.
+    t.resp.ready := true.B
   }
 
   switch(state) {
