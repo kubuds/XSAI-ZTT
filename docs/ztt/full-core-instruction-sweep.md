@@ -145,7 +145,7 @@ rebuilt `ZttDifftestConfig`/单核模型）：
 - 广播使用有效标量索引 `x6=1`；移位使用 `x5=5`；`mbcast` 的数据/类型
   寄存器分别为 `x5`/`x4`（`x4=0x48000020`）。
 - `mpack.ew.x`/`munpack.ew.x` 需要混合 packed/non-packed 类型，本批暂未
-  加入。
+  加入（见第 5 节）。
 
 全核结果（重建模型，`-O1` MEFreeList 变通）：
 
@@ -156,20 +156,47 @@ rebuilt `ZttDifftestConfig`/单核模型）：
 随后在同一模型上复跑 `ztt-smoke.elf`、`ztt-move-fields.elf` 和
 `ztt-sweep-int1d.elf`，均 RC 0、无 Difftest mismatch。
 
-## 5. 仍未完成
+## 5. 第三批：Acc/2D 与 packed move（11 条）
 
-- 累计读值自检覆盖 89 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
-  整数指令）。尚未进入该读值扫频的 49 条为：FP32 math/frint/scale 22 条、
-  管理指令 6 条、`mpack`/`munpack` 2 条、内存指令 10 条、Acc/2D 相关
-  9 条；其中部分已在既有短冒烟、访存、GEMM 或单元/集成测试中出现。
+新增 `docs/ztt/software/ztt-sweep-acc.S`，由
+`docs/ztt/software/gen_ztt_acc_sweep.py` 生成，覆盖：
+
+- `mmov.a.m`、`mmov.m.a`、`mzero.2d.acc` 3 条；
+- `mmulacc.2d`、`mmulaccneg.2d`、`mmulatacc.2d`、
+  `mmulataccneg.2d`、`mmulbtacc.2d`、`mmulbtaccneg.2d` 6 条；
+- `mpack.ew.x`、`munpack.ew.x` 2 条。
+
+用例设置：
+
+- M1=1..16、M2=16..1、M3=32..47、M7=1..16，均为 int32；
+  M6/M9 为 int8 packed，M8 为 int32。
+- Acc0 以 `asettyp` 配置为 int32。Acc 结果类 case 先以
+  `mzero.2d.acc` 清零，可用 `mmov.a.m` 从 M3 注入非零初值；执行后用
+  `mmov.m.a` 把 Acc0 拷到 M0，再经 `mmove32.x.m` 读回。
+- `mpack.ew.x` 使用旧的 packed M6（全 0xaaaaaaaa 字）和 int32 M7；
+  `munpack.ew.x` 使用 packed int8 M9（slot 1 字节 0x80..0x8f）和 int32 M8；
+  pack/unpack 的标量 slot 索引为 `x6=1`。
+- 观察 lane 为 0/4/5/15；对 mpack 这样既覆盖未改动的 slot 字，也覆盖被
+  替换的 slot 1 字。
+
+全核结果（重建模型，`-O1` MEFreeList 变通）：
+
+| 测试 | 结果 |
+|---|---|
+| `build/ztt-sweep-acc.elf` | `-C 20000`，RC 0，pc `0x8000056c`（`pass_loop`），`instrCnt=6834`，host 176.5 s；checksum `0xcc6ed6d889d4c035` |
+
+## 6. 仍未完成
+
+- 累计读值自检覆盖 100 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
+  整数指令、11 条 Acc/2D/packed 指令）。尚未进入该读值扫频的 38 条为：
+  FP32 math/frint/scale 22 条、管理指令 6 条、内存指令 10 条；其中部分已在
+  既有短冒烟、访存、GEMM 或单元/集成测试中出现。
   - 管理：`ame.acquire`、`ame.release`、`agettyp`、`asettyp`、`mgettyp`、
     `msettyp`；
   - FP32：`mfrint{m,n,p,z}.ew`，`mcos`/`mexp2`/`mlog2`/`mrec`/`mrsqrt`/
     `msin`/`msqrt`/`mtanh`，以及 `mldexp*`、`mlog2sub*`、`msublog2*`、
     `mrdexp*`；
-  - 内存：`{mls,mss}.{rm,1r,cm,st,tst}`；
-  - Acc/2D：`mmov.a.m`、`mmov.m.a`、`mzero.2d.acc` 及
-    `mmul{acc,accneg,atacc,ataccneg,btacc,btaccneg}.2d`。
+  - 内存：`{mls,mss}.{rm,1r,cm,st,tst}`。
 - 尚未加入全核关键异常、边界和状态转换的集中用例（非法/UN/越界索引、
   未持有所有权、错位访存、CSR 只读、MS 状态转换等）。
 - 当前 XSAI 的 Ztt 算术和 `ZttMem` 仍主要支持 int32，FP32 2D/访存尚未
