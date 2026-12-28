@@ -305,9 +305,9 @@ rebuilt `ZttDifftestConfig`/单核模型）：
     tuple 置 `amestatus.UN` 和合法 M15/Acc3 边界；仍缺错位 Ztt 访存的
     `mtval` 路径、M 索引越界（参考 AME_spike 有 32 个 M 寄存器而 XSAI 基线
     为 16）以及 owned 状态下清 `mstatus.MS` 的合法性规则；
-  - 更大的单次 Ztt 软件负载（例如 16 轮 int32 GEMM 的全核版本）、
-    FP32 2D/访存、kernel/OpenBLAS/llama.cpp 和多核负载，以及对应的
-    性能/依赖/最小资源需求记录。
+  - 更大的单次负载：16 轮 int32 GEMM 的全核版本已通过（见
+    [full-core-performance.md](full-core-performance.md)）；仍需
+    FP32 2D/访存、kernel/OpenBLAS/llama.cpp 和多核负载。
 - 当前 XSAI 的 Ztt 2D 算术和 `ZttMem` 仍主要支持 int32，FP32 2D/访存
   尚未实现；更大 FP32/多核负载仍受此限制。
 - 全核模型仍需要 `VSimTop_MEFreeList__0.cpp` 的 `-O1` 构建变通；生成

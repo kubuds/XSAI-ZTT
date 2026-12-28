@@ -170,8 +170,9 @@ FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有�
 测试、内存布局测试、异常/边界状态测试和 move 字段测试；完整结果、复现
 用例与资源需求记录在
 [full-core-memory-validation.md](full-core-memory-validation.md)、
-[full-core-instruction-sweep.md](full-core-instruction-sweep.md) 和
-[full-core-exceptions.md](full-core-exceptions.md)。要点：
+[full-core-instruction-sweep.md](full-core-instruction-sweep.md)、
+[full-core-exceptions.md](full-core-exceptions.md) 和
+[full-core-performance.md](full-core-performance.md)。要点：
 
 - `ztt-mem-load-i32.elf`、`ztt-mem-roundtrip-i32.elf`、带 `cbo.inval`
   的 `ztt-mem-store-i32-cbo.elf`、单轮 `ztt-gemm-i32-one.elf` 和 4 轮
@@ -204,6 +205,10 @@ FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有�
   通过。错位 Ztt 访存（mtval 路径缺失）、M 索引越界（参考为 32 个 M
   寄存器而 XSAI 为 16）和 owned 时清 MS 的合法性规则仍未覆盖，详见
   [full-core-exceptions.md](full-core-exceptions.md)。
+- 16 轮 int32 4x4 GEMM 已在全核模型上通过：`-C 180000`，RC 0，pc
+  `0x800000d8`（`pass_loop`），`instrCnt=58737`，host 1809.8 s（约 30.2
+  分钟）；吞吐、硬件条件和最小资源评估见
+  [full-core-performance.md](full-core-performance.md)。
 - Ztt store 能被 Ztt load 路径看到，但预热过的标量 L1D 行会保留旧值；
   `ztt-mem-store-i32-scalar.S` 是未做 cache maintenance 的失败控制用例。
   当前 Ztt 内存路径仍是 `uncache_xbar` 的非缓存 L2 路径，尚未与标量
@@ -215,6 +220,7 @@ FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有�
   写回时误报 `intFreeList` 断言；当前 `build/emu` 将该生成对象以 `-O1`
   编译，`ztt-high-read.S` 是该问题的控制用例。该问题需要固化为构建变通
   或简化/重构生成代码，详见新文档。
-- 当前单核全核仿真约 100 cycles/s；16 轮 int32 GEMM 已在 AME_spike 上
-  通过，但全核侧只运行了 1 轮和 4 轮版本。运行更大负载需要 FPGA/更快的
-  周期级仿真或 Ztt 快速功能参考模型。
+- 当前单核全核仿真约 100 cycles/s；16 轮 int32 GEMM 已在 AME_spike 和
+  全核 Difftest 上通过（全核约 30.2 分钟）。运行 kernel/OpenBLAS/llama
+  或更大负载需要 FPGA/更快的周期级仿真或 Ztt 快速功能参考模型，详见
+  [full-core-performance.md](full-core-performance.md)。

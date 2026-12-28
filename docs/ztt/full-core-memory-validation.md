@@ -1,6 +1,6 @@
 # Ztt 全核内存路径与 int32 GEMM 验证结果
 
-日期：2026-12-28
+日期：2026-12-29
 
 本文记录 `ZttDifftestConfig` 全核模型上对 Ztt 内存路径的第一批功能用例，
 以及由此确认的两个阻塞性问题：Ztt 内存写与标量 L1D 不一致，以及当前
@@ -35,14 +35,15 @@ $RISCV_GCC -nostdlib -static -no-pie -march=rv64imafd -mabi=lp64d \
 | 预热 L1D + Ztt store + `cbo.inval` + 标量 load | `docs/ztt/software/ztt-mem-store-i32-cbo.S` | 通过 | `-C 8000`，RC 0，pc `0x80000060`，`instrCnt=1432`，host 102.3 s |
 | 单次 int32 4x4 GEMM（C=A*B） | `docs/ztt/software/ztt-gemm-i32-one.S` | 通过 | `-C 12000`，RC 0，pc `0x800000d8`（`pass_loop`），`instrCnt=2241`，host 109.0 s |
 | 4 轮 int32 4x4 GEMM（C=4*A*B） | `docs/ztt/software/ztt-gemm-i32-four.S` | 通过 | `-C 40000`，RC 0，pc `0x800000d8`（`pass_loop`），`instrCnt=10729`，host 390.8 s |
+| 16 轮 int32 4x4 GEMM（C=16*A*B） | `docs/ztt/software/ztt-gemm-i32-inline.S` | 通过 | `-C 180000`，RC 0，pc `0x800000d8`（`pass_loop`），`instrCnt=58737`，host 1809.8 s |
 | 高寄存器写回/读取控制 | `docs/ztt/software/ztt-high-read.S` | 通过 | `-C 8000`，RC 0，pc `0x80000038`，`instrCnt=2128`，host 84.1 s |
 
 补充结果：
 
 - 16 次迭代的 int32 GEMM（`docs/ztt/software/ztt-gemm-i32-inline.S`，每轮
   4 条 16-beat 的 Ztt 访存，共约 1024 个 element transaction）在
-  `ame-spike` 上通过（ISA `rv64imafd_zicbom_ztt`）。当前全核仿真速度下，
-  16 轮全核版本成本过高；全核侧已验证 1 轮和 4 轮版本（4 轮约 6.5 分钟）。
+  `ame-spike` 和全核 Difftest 上均通过；全核结果见上表，耗时约 30.2 分钟。
+  全核性能与资源评估见 [full-core-performance.md](full-core-performance.md)。
 - Ztt int32 load 用例通过 `mls.rm` + `mmove32.x.m` 验证了 M 寄存器数据回到
   GPR；Ztt store -> Ztt load 用例通过同一 Ztt 外部路径验证了写后读。
 - 对 Ztt store 的 TL 事务做过一次本地调试插桩：16 个 beat 都是
@@ -92,15 +93,15 @@ L1D 仍返回旧数据。加上 `cbo.inval` 后同一时序的 cbo 用例通过�
 
 ### 3.3 全核仿真速度
 
-当前模型约 100 cycles/s（本机，单核 Verilator）。1 轮 int32 GEMM 已需要约
-109 s；4 轮版本约 391 s（6.5 分钟）；16 轮版本约 64 条 16-beat Ztt 访存，
-按当前速度预计至少二十多分钟，不适合日常回归。更多主机核心可以并行跑
-多个用例，但不能缩短单个用例的墙钟时间。
+当前模型约 100 cycles/s（本机，单核 Verilator）。1 轮 int32 GEMM 约
+109 s；4 轮版本约 391 s（6.5 分钟）；16 轮版本实测 1809.8 s（约 30.2
+分钟），适合作为长周期冒烟，但不足以支撑日常回归。更多主机核心可以
+并行跑多个用例，但不能缩短单个用例的墙钟时间。
 
-需要的资源/条件：
+若还要运行 OpenBLAS/llama 或更大软件负载，需要的资源/条件：
 
-- 更快的周期级仿真（FPGA、或更高速的单线程仿真主机/精简配置），用于
-  16 轮 GEMM、OpenBLAS/llama 的全核级 Difftest；
+- 更快的周期级仿真（FPGA、硬件仿真器或更高速的单线程仿真主机/精简
+  配置），用于 kernel/OpenBLAS/llama 的全核级 Difftest；
 - 或一个支持 Ztt 的快速功能参考模型（NEMU/QEMU 方向），用于软件语义和更
   大负载的验证。注意 QEMU AME 目前只覆盖软件侧，不能替代 XSAI RTL 全核。
 
@@ -127,12 +128,14 @@ RAT 内容矛盾；将该生成对象改为 `-O1` 或 `-O0` 编译后同一程�
 
 ## 5. 未完成项与建议
 
-- 尚未完成“全部 138 条 Ztt 编码”的全核 bare-metal 自检/Difftest 扫频；
-  当前新增用例集中在内存路径和 int32 GEMM。下一步可以在 int32 支持和
-  `cbo.inval` 变通下补齐算术/状态/异常/边界用例，但 FP32 类型相关指令会
-  受 3.2 限制。
-- 尚未完成全核 PMP/PMA fault、异常注入和 16 轮大负载的全核运行（4 轮
-  GEMM 已通过）；现有 PMP/DTLB/异常覆盖主要是模块/引擎/ExeUnit 级测试。
+- 138 条 Ztt 编码的全核 bare-metal 自检/读值覆盖、管理/内存布局/异常
+  用例和 16 轮 GEMM 已由后续提交完成；详见
+  [full-core-instruction-sweep.md](full-core-instruction-sweep.md)、
+  [full-core-exceptions.md](full-core-exceptions.md) 和
+  [full-core-performance.md](full-core-performance.md)。
+- 尚未完成全核 PMP/PMA fault、异常注入；Ztt 错位访存的 `mtval` 路径、
+  owned 状态清 `mstatus.MS` 规则和 M 索引越界（参考配置为 32 个 M 寄存器）
+  仍未闭合。现有 PMP/DTLB/异常覆盖主要是模块/引擎/ExeUnit 级测试。
 - 需要用户/项目决定是否投入实现：（a）Ztt 内存与 L1D 的一致性接入；
   （b）XSAI 的 FP32 类型化访存和 FP32 2D 算术；（c）是否有可用的 FPGA/
-  更高速全核仿真资源。
+  更高速全核仿真资源；（d）参考模型与 XSAI 的 M 寄存器数量对齐。

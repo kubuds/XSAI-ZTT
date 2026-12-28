@@ -169,14 +169,18 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   TLB, L2, cache and system-memory effects.
 - The full-core smoke run took about 51 seconds of host time for 5000 simulated
   cycles, but it is a correctness smoke under the conservative serializing
-  policy, not a performance benchmark.  Full issue/ROB/cache/TLB latency has
-  not been measured.
+  policy, not a performance benchmark.  The single-thread Verilator model runs
+  at about 100 cycles/s across the measured tests.
+- Full-core 16-iteration int32 GEMM: `ztt-gemm-i32-inline.elf` passes at
+  `-C 180000`, pc `0x800000d8` (`pass_loop`), `instrCnt=58737`, IPC 0.326317,
+  host 1809.8 s (about 30.2 minutes).  1/4/16-iteration host times and resource
+  analysis are in [full-core-performance.md](full-core-performance.md).
 
 ## Remaining work and limits
 
 - **Full-core workload coverage.**  The full-core runs now cover the
-  acquire/msettyp/release smoke, int32 Ztt load/store, one- and
-  four-iteration int32 4x4 GEMMs, the 51-case integer 1D sweep, the 30-case
+  acquire/msettyp/release smoke, int32 Ztt load/store, one-, four- and
+  sixteen-iteration int32 4x4 GEMMs, the 51-case integer 1D sweep, the 30-case
   M-destination sweep, the 11-case Acc/2D/packed sweep, the 10-case FP32
   frint/scale sweep, the 12-case FP32 trans/derived sweep, the 6-case
   management/ownership state test, the 10-case memory-layout sweep, the
@@ -220,7 +224,10 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   `VSimTop_MEFreeList__0.cpp` falsely asserts on high-register writes; the
   emulator used for these runs compiles that one object at `-O1`
   (`ztt-high-read.S` is the control).  At about 100 cycles/s, the 16-iteration
-  int32 GEMM is validated on AME_spike but not yet on full-core.
+  int32 GEMM now passes on full-core (about 30.2 minutes); kernels,
+  OpenBLAS/llama.cpp and multi-core workloads remain out of reach without an
+  FPGA/hardware emulator or a much faster simulation model, as detailed in
+  [full-core-performance.md](full-core-performance.md).
 - **Reference state completeness.**  AME_spike's Ztt M/Acc register file,
   datatype and ownership state are not part of the 1400-byte standard
   `ref_state_t`.  The optional `ref_ame_replay_state_*` interface saves and
@@ -228,9 +235,11 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   not been exercised in a real XSAI full-core replay flow.
 - **Sdtrig.**  AME_spike does not execute Sdtrig triggers.  The v2 adapter
   preserves `tselect`/`tdata1`/`tinfo` in a shadow for ABI round-trip only.
-- **Exit and exception behavior.**  The smoke test ends at the `-C` cycle limit;
-  the existing `tohost` host-exit semantics and a full-core exception-path
-  scenario are still unverified.
+- **Exit and exception behavior.**  The smoke and regression tests end at the
+  `-C` cycle limit; `tohost` host-exit semantics are still unverified.
+  Full-core exception handling is now exercised by `ztt-exceptions.elf` (ten
+  illegal traps plus UN/legal boundaries); the misaligned and owned clear-MS
+  exception gaps remain as listed above.
 - **Replay and ordering.**  The current design serializes Ztt dispatch and
   avoids speculative Ztt-state rollback.  Explicit replay sequences and the
   throughput cost of this policy are not yet measured in a full workload.
