@@ -52,7 +52,7 @@ class ZttBitwiseIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value | (BigInt(1) << 7), rs1 = 1, rs2 = BigInt("55555555", 16))
       issueRaw(dut, ZttDecode.byName("mandnot.ew").value | (BigInt(2) << 7) | (BigInt(1) << 20))
       for ((pos, expected) <- Seq(0 -> BigInt("f0f0f0f0", 16), 1 -> BigInt("aaaaaaaa", 16))) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "bitwise result read should write GPR")
         assert(value == expected, s"mandnot pos=$pos got=${value.toString(16)} expected=${expected.toString(16)}")
       }

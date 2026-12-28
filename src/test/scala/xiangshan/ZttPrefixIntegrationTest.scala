@@ -50,7 +50,7 @@ class ZttPrefixIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       }
       issueRaw(dut, ZttDecode.byName("mprefixadd.row").value | (BigInt(2) << 7))
       for ((pos, expected) <- Seq(0 -> 1, 1 -> 3, 2 -> 6, 3 -> 10)) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "prefix result read should write GPR")
         assert(value == expected, s"mprefixadd.row pos=$pos got=$value expected=$expected")
       }

@@ -235,9 +235,13 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
   val accSrc = isMmovMA
   val permIndexInvalid = isPermBcast && (io.rs1(31, 0) >= p.n.U)
   val zipIndexInvalid = isZip && (ms1 === ms2)
+  // mmove*.x.m encodes its M source in field[19:15] and its GPR position in
+  // field[24:20].  Its generic source-1 port is the position value, not an M
+  // index, so use the instruction field explicitly for the range check.
+  val mSrc2Idx = Mux(isMmoveXM, ms1, ms2)
   val indexInvalid =
     (mSrc1M && ms1 >= p.numM.U) ||
-    (mSrc2M && ms2 >= p.numM.U) ||
+    (mSrc2M && mSrc2Idx >= p.numM.U) ||
     (mDestM && md >= p.numM.U) ||
     (accDest && md >= p.numAcc.U) ||
     (accSrc && ms1 >= p.numAcc.U) || permIndexInvalid || zipIndexInvalid
@@ -681,9 +685,16 @@ class ZttExec(val p: ZttParams = ZttParams()) extends Module {
     res
   })
 
-  io.mReadAddr0 := Mux(mSrc1M, ms1, ms2)
-  io.mReadAddr1 := ms2
-  io.mReadAddr2 := md
+  // Debug moves have non-standard M-field placement:
+  //   m.x: field[19:15] is the GPR data, field[24:20] is the GPR position.
+  //   x.m: field[19:15] is the M source, field[24:20] is the GPR position.
+  // The decoder presents the position value on source 0 for both, so only the
+  // x.m M source needs a dedicated read address here.  The other read ports
+  // are unused for moves and must not index the M file with the GPR fields.
+  val isMmoveAny = isMmoveMX || isMmoveXM
+  io.mReadAddr0 := Mux(isMmoveXM, ms1, Mux(isMmoveMX, 0.U, Mux(mSrc1M, ms1, ms2)))
+  io.mReadAddr1 := Mux(isMmoveAny, 0.U, ms2)
+  io.mReadAddr2 := Mux(isMmoveXM, 0.U, md)
   io.mdReadAddr0 := Mux(is2D, 0.U, md)
   io.mdReadAddr1 := ms1
   io.mdReadAddr2 := ms2

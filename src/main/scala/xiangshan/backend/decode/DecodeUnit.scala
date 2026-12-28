@@ -931,6 +931,21 @@ class DecodeUnit(implicit p: Parameters) extends XSModule with DecodeUnitConstan
   // read src1~3 location
   decodedInst.lsrc(0) := inst.RS1
   decodedInst.lsrc(1) := inst.RS2
+  if (HasZtt) {
+    // Ztt debug moves use the spec's non-standard rs2/rs1 field order:
+    //   mmove*.m.x: rs2[19:15] is the GPR data, rs1[24:20] is the GPR position.
+    //   mmove*.x.m: ms2[19:15] is the M source, rs1[24:20] is the GPR position.
+    // ZttIssue/ZttCore take the position value on source 0 for both forms.
+    // Swap the generic field selection so the source values follow that
+    // internal convention while the instruction encoding stays spec-compatible.
+    val isZttMove = FuType.FuTypeOrR(decodedInst.fuType, FuType.ztt) &&
+      inst.OPCODE === 0x2b.U &&
+      inst.FUNCT7 >= 0x59.U && inst.FUNCT7 <= 0x60.U
+    when (isZttMove) {
+      decodedInst.lsrc(0) := inst.RS2
+      decodedInst.lsrc(1) := inst.RS1
+    }
+  }
   // src(2) of fma is fs3, src(2) of vector inst is old vd
   decodedInst.lsrc(2) := Mux(isFMA, inst.FS3, inst.VD)
   decodedInst.lsrc(3) := V0_IDX.U

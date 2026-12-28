@@ -30,6 +30,25 @@ class ZttDecodeAllTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "DecodeUnit" should "swap the spec source fields for move instructions" in {
+    test(new DecodeUnit()) { dut =>
+      val moveNames = Seq(
+        "mmove8.m.x", "mmove16.m.x", "mmove32.m.x", "mmove64.m.x",
+        "mmove8.x.m", "mmove16.x.m", "mmove32.x.m", "mmove64.x.m"
+      )
+      moveNames.foreach { name =>
+        // field[19:15] is the data (m.x) or M source (x.m) field;
+        // field[24:20] is the GPR position field for both forms.
+        val raw = ZttDecode.byName(name).value |
+          (BigInt(5) << 15) | (BigInt(20) << 20)
+        dut.io.enq.ctrlFlow.instr.poke(raw.U)
+        // ZttFU expects the position value on source 0 for both moves.
+        dut.io.deq.decodedInst.lsrc(0).expect(20.U)
+        dut.io.deq.decodedInst.lsrc(1).expect(5.U)
+      }
+    }
+  }
+
   "DecodeUnit" should "reject Ztt instructions when mstatus.MS is off" in {
     test(new DecodeUnit()) { dut =>
       dut.io.fromCSR.illegalInst.msIsOff.poke(true.B)

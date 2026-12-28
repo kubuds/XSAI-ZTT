@@ -50,7 +50,7 @@ class ZttUnsignedIntegrationTest extends AnyFlatSpec with ChiselScalatestTester 
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value | (BigInt(1) << 7), rs1 = 0, rs2 = 2)
       val (_, addWen) = issueRaw(dut, ZttDecode.byName("madd.ew").value | (BigInt(2) << 7) | (BigInt(1) << 20))
       assert(!addWen, "madd.ew should not write GPR")
-      val (value, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (value, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(readWen, "uint32 result read should write GPR")
       assert(value == 1, s"uint32 wrap result=${value.toString(16)}")
     }

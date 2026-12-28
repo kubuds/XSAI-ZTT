@@ -47,7 +47,7 @@ class ZttLog2IntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(2) << 7), rs1 = ZttType.fp32)
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = BigInt("41000000", 16))
       issueRaw(dut, ZttDecode.byName("mlog2.ew").value | (BigInt(2) << 7))
-      val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(wen, "mlog2 result read should write GPR")
       assert(value == BigInt("40400000", 16), s"mlog2(8.0)=${value.toString(16)}")
     }

@@ -41,7 +41,7 @@ class ZttMinMaxIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
   }
 
   private def readPos(dut: ZttFU, pos: BigInt): BigInt = {
-    val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+    val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
     assert(wen, "min/max result read should write GPR")
     value
   }

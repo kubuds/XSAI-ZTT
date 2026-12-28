@@ -47,7 +47,7 @@ class ZttLdexpIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(2) << 7), rs1 = ZttType.fp32)
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = BigInt("3fc00000", 16))
       issueRaw(dut, ZttDecode.byName("mldexp.ew.x").value | (BigInt(2) << 7), rs1 = 2)
-      val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(wen, "mldexp result read should write GPR")
       assert(value == BigInt("40c00000", 16), s"mldexp.ew.x(1.5,2)=${value.toString(16)}")
     }

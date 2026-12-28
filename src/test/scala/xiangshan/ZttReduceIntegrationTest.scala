@@ -51,13 +51,13 @@ class ZttReduceIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       }
 
       issueRaw(dut, ZttDecode.byName("mreduceadd.row").value | (BigInt(2) << 7))
-      val (sum, sumWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = 0)
+      val (sum, sumWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = 0)
       assert(sumWen, "reduction result read should write GPR")
       assert(sum == 10, s"mreduceadd.row got=$sum expected=10")
 
       issueRaw(dut, ZttDecode.byName("mreducemax.col").value | (BigInt(2) << 7))
       for (pos <- Seq(0, 3)) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         val expected = BigInt(1 + pos)
         assert(wen, "reduction result read should write GPR")
         assert(value == expected, s"mreducemax.col pos=$pos got=$value expected=$expected")

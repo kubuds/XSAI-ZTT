@@ -49,7 +49,7 @@ class ZttAbsIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value | (BigInt(1) << 7), rs1 = 1, rs2 = 3)
       issueRaw(dut, ZttDecode.byName("mabs.ew").value | (BigInt(2) << 7) | (BigInt(1) << 15))
       for ((pos, expected) <- Seq(0 -> 5, 1 -> 3)) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "abs result read should write GPR")
         assert(value == expected, s"mabs pos=$pos got=$value expected=$expected")
       }

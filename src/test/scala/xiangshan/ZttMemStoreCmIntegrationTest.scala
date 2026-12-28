@@ -51,7 +51,7 @@ class ZttMemStoreCmIntegrationTest extends AnyFlatSpec with ChiselScalatestTeste
       issueRaw(dut, ZttDecode.byName("mss.cm").value, rs1 = 0)
       issueRaw(dut, ZttDecode.byName("mls.rm").value | (BigInt(2) << 7), rs1 = 0)
       for ((pos, expected) <- Seq(0 -> BigInt("11", 16), 1 -> BigInt("33", 16))) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "column-major store result read should write GPR")
         assert(value == expected, s"mss.cm pos=$pos got=${value.toString(16)} expected=${expected.toString(16)}")
       }

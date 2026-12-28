@@ -48,7 +48,7 @@ class ZttBcastIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("mbcast.m.x").value | (BigInt(2) << 7),
         rs1 = BigInt("12345678", 16), rs2 = ZttType.int32)
       for (pos <- Seq(0, 15)) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "broadcast result read should write GPR")
         assert(value == BigInt("12345678", 16), s"mbcast pos=$pos got=${value.toString(16)}")
       }

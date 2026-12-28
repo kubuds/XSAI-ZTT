@@ -50,12 +50,12 @@ class ZttConvIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       }
       issueRaw(dut, ZttDecode.byName("mconv.ew").value | (BigInt(2) << 7))
       for ((pos, expected) <- Seq(0 -> BigInt("11223344", 16), 1 -> BigInt("55667788", 16), 15 -> BigInt("99aabbcc", 16))) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "mconv result read should write GPR")
         assert(value == expected, s"mconv pos=$pos got=${value.toString(16)} expected=${expected.toString(16)}")
       }
       issueRaw(dut, ZttDecode.byName("mzero.2d.m").value | (BigInt(2) << 7))
-      val (zero, zeroWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (zero, zeroWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(zeroWen, "mzero result read should write GPR")
       assert(zero == 0, s"mzero result=${zero.toString(16)}")
     }

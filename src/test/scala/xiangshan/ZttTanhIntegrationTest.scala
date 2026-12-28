@@ -48,7 +48,7 @@ class ZttTanhIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = 0)
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value | (BigInt(2) << 7), rs1 = 0, rs2 = BigInt("3f800000", 16))
       issueRaw(dut, ZttDecode.byName("mtanh.ew").value | (BigInt(2) << 7))
-      val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(wen, "mtanh result read should write GPR")
       assert(value == 0, s"mtanh(0.0)=${value.toString(16)}")
     }

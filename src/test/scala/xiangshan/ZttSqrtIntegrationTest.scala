@@ -47,7 +47,7 @@ class ZttSqrtIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(2) << 7), rs1 = ZttType.fp32)
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = BigInt("40800000", 16))
       issueRaw(dut, ZttDecode.byName("msqrt.ew").value | (BigInt(2) << 7))
-      val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(wen, "msqrt result read should write GPR")
       assert(value == BigInt("40000000", 16), s"msqrt(4.0)=${value.toString(16)}")
     }

@@ -55,7 +55,7 @@ class ZttUnIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       val (un, unWen) = issueRaw(dut, csrRaw(rd = 2, addr = 0x800, rs1 = 0, f3 = 2))
       assert(unWen, "amestatus read should write GPR")
       assert(un == 1, s"amestatus.UN=${un.toString(16)}")
-      val (m2, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (m2, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(readWen, "destination read should write GPR")
       assert(m2 == 0, s"mismatched destination was modified: ${m2.toString(16)}")
     }

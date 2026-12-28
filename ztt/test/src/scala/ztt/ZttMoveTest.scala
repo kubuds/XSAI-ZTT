@@ -68,6 +68,18 @@ class ZttMoveTest extends AnyFlatSpec with ChiselScalatestTester {
     }
   }
 
+  "mmove*.x.m" should "select the M source from field 19:15" in {
+    test(new ZttExec) { dut =>
+      val words = (0 until 16).map(i => BigInt(0x500 + i))
+      setup(dut, pack32(words), 0, 0, rs1 = 0)
+      // ms2=20 is the GPR position field; ms1=1 is the M source field.
+      // The position register number must not be treated as an M index.
+      dut.io.instr.poke(instr("mmove32.x.m", 20, 1, 5).U)
+      dut.io.mReadAddr0.expect(1.U)
+      dut.io.illegal.expect(false.B)
+    }
+  }
+
   "mmove8/16/32/64.x.m" should "read the selected element zero-extended" in {
     test(new ZttExec) { dut =>
       val bytes = (0 until 64).map(i => BigInt(0x30 + i))

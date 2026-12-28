@@ -53,7 +53,7 @@ class ZttCompareIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       val (_, cmpWen) = issueRaw(dut, ZttDecode.byName("mcmpge.ew").value | (BigInt(2) << 7) | (BigInt(1) << 20))
       assert(!cmpWen, "mcmpge.ew should not write GPR")
       for ((pos, expected) <- Seq(0 -> BigInt(0), 3 -> BigInt("ffffffff", 16))) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "compare result read should write GPR")
         assert(value == expected, s"mcmpge pos=$pos got=${value.toString(16)} expected=${expected.toString(16)}")
       }

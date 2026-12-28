@@ -52,7 +52,7 @@ class ZttZipIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       // mcolzip.ew ms1=0, ms2=1
       issueRaw(dut, ZttDecode.byName("mcolzip.ew").value | (BigInt(1) << 20))
       for ((m, pos, expected) <- Seq((0, 0, 1), (0, 1, 10), (1, 0, 3), (1, 1, 30))) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(m) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(m) << 15), rs1 = pos)
         assert(wen, "zip result read should write GPR")
         assert(value == expected, s"mcolzip M$m pos=$pos got=$value expected=$expected")
       }

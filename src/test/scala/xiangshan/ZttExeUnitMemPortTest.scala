@@ -108,7 +108,7 @@ class ZttExeUnitMemPortTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.clock.step()
 
       for ((pos, expected) <- Seq(0 -> BigInt("1000", 16), 15 -> BigInt("100f", 16))) {
-        val (value, wen) = issueNoMem(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueNoMem(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "1r result read should write GPR")
         assert(value == expected, s"external memory pos=$pos got=${value.toString(16)} expected=${expected.toString(16)}")
       }

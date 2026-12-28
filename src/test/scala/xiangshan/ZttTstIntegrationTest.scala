@@ -52,7 +52,7 @@ class ZttTstIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("mss.tst").value, rs1 = 0, rs2 = 32)
       issueRaw(dut, ZttDecode.byName("mls.tst").value | (BigInt(2) << 7), rs1 = 0, rs2 = 32)
       for ((pos, expected) <- Seq(0 -> BigInt("11", 16), 4 -> BigInt("33", 16), 15 -> BigInt("99", 16))) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "tst result read should write GPR")
         assert(value == expected, s"tst pos=$pos got=${value.toString(16)} expected=${expected.toString(16)}")
       }

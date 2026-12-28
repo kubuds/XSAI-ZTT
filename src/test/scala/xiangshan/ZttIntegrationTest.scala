@@ -139,7 +139,7 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value | (BigInt(1) << 7), rs1 = 0, rs2 = 0x20L)
       val (_, addWen) = issueRaw(dut, ZttDecode.byName("madd.ew").value | (BigInt(2) << 7) | (BigInt(1) << 20))
       assert(!addWen, "madd.ew should not write GPR")
-      val (sum, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (sum, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(readWen, "madd result read should write GPR")
       assert(sum == 0x30L, s"madd result=${sum.toString(16)}")
     }
@@ -171,7 +171,7 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(2) << 7), rs1 = ZttType.fp32)
       issueRaw(dut, ZttDecode.byName("mmove32.m.x").value, rs1 = 0, rs2 = 0x3f800000L)
       issueRaw(dut, ZttDecode.byName("mexp2.ew").value | (BigInt(2) << 7))
-      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(readWen, "mexp2 result read should write GPR")
       assert(data == 0x40000000L, s"mexp2(1.0)=${data.toString(16)}")
     }
@@ -204,7 +204,7 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("mss.rm").value, rs1 = 0)
       issueRaw(dut, ZttDecode.byName("msettyp").value | (BigInt(1) << 7), rs1 = ZttType.int32)
       issueRaw(dut, ZttDecode.byName("mls.rm").value | (BigInt(1) << 7), rs1 = 0)
-      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(1) << 20))
+      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(1) << 15))
       assert(readWen, "memory load result read should write GPR")
       assert(data == 0x12345678L, s"memory roundtrip data=${data.toString(16)}")
     }
@@ -222,7 +222,7 @@ class ZttIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       }
       issueRaw(dut, ZttDecode.byName("mmulacc.2d").value | (BigInt(1) << 20))
       issueRaw(dut, ZttDecode.byName("mmov.m.a").value | (BigInt(2) << 7))
-      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20))
+      val (data, readWen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15))
       assert(readWen, "2D result read should write GPR")
       assert(data == 4L, s"2D GEMM result=${data.toString(16)}")
     }

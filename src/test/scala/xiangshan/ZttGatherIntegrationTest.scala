@@ -53,7 +53,7 @@ class ZttGatherIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       // mcolgather.ew md=2, ms1=0, ms2=1
       issueRaw(dut, ZttDecode.byName("mcolgather.ew").value | (BigInt(2) << 7) | (BigInt(1) << 20))
       for ((pos, expected) <- Seq(0 -> 1, 3 -> 4)) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "gather result read should write GPR")
         assert(value == expected, s"mcolgather pos=$pos got=$value expected=$expected")
       }

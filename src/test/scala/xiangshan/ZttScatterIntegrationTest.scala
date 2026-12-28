@@ -52,7 +52,7 @@ class ZttScatterIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       // mcolscatadd.ew md=2, ms1=0, ms2=1; all zero indices scatter into column 0.
       issueRaw(dut, ZttDecode.byName("mcolscatadd.ew").value | (BigInt(2) << 7) | (BigInt(1) << 20))
       for ((pos, expected) <- Seq(0 -> 10, 1 -> 0)) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "scatter result read should write GPR")
         assert(value == expected, s"mcolscatadd pos=$pos got=$value expected=$expected")
       }

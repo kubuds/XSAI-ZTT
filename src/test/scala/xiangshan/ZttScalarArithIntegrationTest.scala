@@ -55,7 +55,7 @@ class ZttScalarArithIntegrationTest extends AnyFlatSpec with ChiselScalatestTest
       // madd.ew.x md=2, ms2=1; scalar source is x5 (value 5).
       issueRaw(dut, ZttDecode.byName("madd.ew.x").value | (BigInt(2) << 7) | (BigInt(1) << 20), rs1 = 5)
       for ((pos, expected) <- Seq(0 -> 6, 3 -> 9)) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "scalar arithmetic result read should write GPR")
         assert(value == expected, s"madd.ew.x pos=$pos got=$value expected=$expected")
       }

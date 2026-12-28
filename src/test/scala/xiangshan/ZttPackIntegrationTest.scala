@@ -55,7 +55,7 @@ class ZttPackIntegrationTest extends AnyFlatSpec with ChiselScalatestTester {
       issueRaw(dut, ZttDecode.byName("munpack.ew.x").value | (BigInt(2) << 7), rs1 = 1)
       for ((pos, expected) <- Seq(0 -> BigInt("ffffff80", 16), 1 -> BigInt("ffffff81", 16),
         8 -> BigInt("ffffff88", 16), 15 -> BigInt("ffffff8f", 16))) {
-        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 20), rs1 = pos)
+        val (value, wen) = issueRaw(dut, ZttDecode.byName("mmove32.x.m").value | (BigInt(3) << 7) | (BigInt(2) << 15), rs1 = pos)
         assert(wen, "munpack result read should write GPR")
         assert(value == expected, s"munpack pos=$pos got=${value.toString(16)} expected=${expected.toString(16)}")
       }
