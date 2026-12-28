@@ -111,6 +111,17 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   strided gap sentinels.  It passes Difftest at `-C 40000` with self-checking
   branches (no checksum).  All 138 Ztt instruction encodings now have at least
   one valid full-core readback/self-check case.
+- Full-core exception/boundary state test: `ztt-exceptions.elf` uses a
+  `mcause`/`mepc`-checking trap handler for six expected illegal traps
+  (unowned Ztt operation, unowned state-CSR read, MS-off capability-CSR read,
+  read-only CSRRW, read-only CSRRS with a non-zero rs1 field, Acc4 out of
+  range), plus legal M15/Acc3 boundaries and an unsupported-tuple UN check.
+  It passes Difftest at `-C 12000` (self-checking branches, no checksum).  It
+  found and fixed `mtval=0` for illegal instructions reported by an execution
+  unit: NewCSR now falls back to the ROB trap instruction when
+  `TrapInstMod` does not have one.  All 16 full-core tests pass after this
+  fix.  Misaligned Ztt traps, M-index out-of-range and clearing `mstatus.MS`
+  while owned remain open, as detailed below.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
@@ -162,17 +173,33 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   four-iteration int32 4x4 GEMMs, the 51-case integer 1D sweep, the 30-case
   M-destination sweep, the 11-case Acc/2D/packed sweep, the 10-case FP32
   frint/scale sweep, the 12-case FP32 trans/derived sweep, the 6-case
-  management/ownership state test, the 10-case memory-layout sweep and all
-  eight debug-move encodings.  All 138 encodings now have at least one valid
-  full-core case, but there is no single long workload containing all 138
-  instructions, expected-trap exception/boundary coverage is still missing,
-  and FP32 GEMM, a kernel, OpenBLAS/llama.cpp and multi-core workloads have
-  not been run.
+  management/ownership state test, the 10-case memory-layout sweep, the
+  exception/boundary test and all eight debug-move encodings.  All 138
+  encodings now have at least one valid full-core case, but there is no single
+  long workload containing all 138 instructions, exception coverage is partial
+  (see the gaps below), and FP32 GEMM, a kernel, OpenBLAS/llama.cpp and
+  multi-core workloads have not been run.
 - **DTLB/PMP/exception end-to-end coverage.**  The dedicated Ztt DTLB
   requestor, PMP requestor, TL denied/corrupt handling and Ztt exception vector
   are implemented and covered at module/engine/ExeUnit/elaboration level.
   Basic full-core int32 Ztt load/store now exercises the dedicated DTLB and TL
-  path; a full-core PMP/fault workload is still missing.
+  path; a full-core PMP/fault workload is still missing.  Ztt misaligned
+  load/store traps are covered at module level only: the full-core Ztt FU
+  exception path does not supply the effective address to `mtval`.
+- **Reference configuration mismatch.**  The deployed AME_spike Difftest
+  reference has `kNumMRegisters=32`, while XSAI's baseline has `numM=16`.
+  A full-core comparison therefore cannot cover M16-M31 or M-index
+  out-of-range; the exception test uses the compatible Acc4 out-of-range and
+  M15/Acc3 legal boundaries.  Complete M-boundary validation needs a matching
+  reference rebuilt with 16 M registers, or an explicit decision to configure
+  XSAI with 32 M registers.  The reference also supports a wider datatype set
+  (for example int64), so unsupported-tuple tests use a mixed int32/fp32 tuple
+  unsupported by both.
+- **Owned clear-MS transition.**  The reference traps a CSR write that clears
+  `mstatus.MS` while AME ownership is held.  XSAI's ownership currently lives
+  only inside ZttCore and is not visible to the CSR/mstatus write-permission
+  path, so this legality rule is not implemented or covered by a passing
+  full-core test.
 - **Ztt memory coherence with L1D.**  The current uncached TL path can store
   data that a Ztt load sees while a warmed scalar L1D line still returns the old
   value; the new tests use `cbo.inval` after a scalar preload.  Moving the

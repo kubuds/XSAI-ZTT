@@ -300,10 +300,11 @@ rebuilt `ZttDifftestConfig`/单核模型）：
 
 - 指令级读值自检已覆盖 138/138 条。但还没有一个单次运行中串联全部指令
   的长负载；仍需优先补：
-  - 以预期 trap/UN 行为为主的全核关键异常、边界和状态转换用例：
-    未持有所有权执行 Ztt、`mstatus.MS` off、非法/越界 M/Acc 索引、
-    unsupported type 置 `amestatus.UN`、只读 CSR 写、错位访存等。
-    管理测试目前覆盖的是合法 ownership 和状态转换；
+  - 异常/边界用例见 [full-core-exceptions.md](full-core-exceptions.md)：
+    已覆盖无所有权、`mstatus.MS` off、只读 CSR 写、Acc 越界、unsupported
+    tuple 置 `amestatus.UN` 和合法 M15/Acc3 边界；仍缺错位 Ztt 访存的
+    `mtval` 路径、M 索引越界（参考 AME_spike 有 32 个 M 寄存器而 XSAI 基线
+    为 16）以及 owned 状态下清 `mstatus.MS` 的合法性规则；
   - 更大的单次 Ztt 软件负载（例如 16 轮 int32 GEMM 的全核版本）、
     FP32 2D/访存、kernel/OpenBLAS/llama.cpp 和多核负载，以及对应的
     性能/依赖/最小资源需求记录。

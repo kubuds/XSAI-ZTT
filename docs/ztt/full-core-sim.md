@@ -144,11 +144,15 @@ Core 0: Host time spent: 51,147ms
 ## 6. 当前仍未覆盖的范围
 
 - 最初的冒烟运行只覆盖一个核心上的短 ELF；后续新增的 int32 内存/GEMM、
-  各指令扫频和内存布局验证见第 7 节，已覆盖全部 138 条编码，但尚无单次
-  串联全部指令的长负载，也尚未运行 FP32 GEMM、多核启动、内核或
+  各指令扫频、内存布局和异常测试见第 7 节，已覆盖全部 138 条编码，但尚无
+  单次串联全部指令的长负载，也尚未运行 FP32 GEMM、多核启动、内核或
   OpenBLAS/llama.cpp 等大负载；
 - 全核 PMP/PMA、TLB 异常和访存异常路径仍主要依靠模块级测试，尚未
-  在本次全核冒烟中逐项覆盖；
+  在本次全核冒烟中逐项覆盖；Ztt 错位访存的 mtval 路径和“持有所有权时
+  禁止清 mstatus.MS”的规则仍未接入；
+- 当前全核参考 AME_spike 使用 32 个 M 寄存器，而 XSAI 基线为 16，导致
+  M16-M31 及 M 索引越界无法做等价 Difftest；需要对参考或 XSAI 配置做
+  一次明确对齐；
 - AME_spike 的 Ztt M/Acc 内部寄存器状态不在标准 `ref_state_t` 中；
   可选 `ref_ame_replay_state_*` 接口已实现，但尚未在真实全核 replay
   流程中使用；
@@ -157,14 +161,16 @@ Core 0: Host time spent: 51,147ms
 - 本次通过 `-C` 周期上限结束，`tohost` 的主机退出语义尚未验证；
 - 串行化 Ztt 派发策略下的全核吞吐和性能尚未测量。
 
-## 7. 后续验证更新（2026-12-28）
+## 7. 后续验证更新（2026-12-29）
 
 在原冒烟基础上，后续补充了 int32 Ztt 访存、int32 4x4 GEMM 全核用例，以及
 整数 1D 指令扫频、M 目的寄存器整数指令扫频、Acc/2D/packed 指令扫频、
 FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有权状态
-测试、内存布局测试和 move 字段测试；完整结果、复现用例与资源需求记录在
-[full-core-memory-validation.md](full-core-memory-validation.md) 和
-[full-core-instruction-sweep.md](full-core-instruction-sweep.md)。要点：
+测试、内存布局测试、异常/边界状态测试和 move 字段测试；完整结果、复现
+用例与资源需求记录在
+[full-core-memory-validation.md](full-core-memory-validation.md)、
+[full-core-instruction-sweep.md](full-core-instruction-sweep.md) 和
+[full-core-exceptions.md](full-core-exceptions.md)。要点：
 
 - `ztt-mem-load-i32.elf`、`ztt-mem-roundtrip-i32.elf`、带 `cbo.inval`
   的 `ztt-mem-store-i32-cbo.elf`、单轮 `ztt-gemm-i32-one.elf` 和 4 轮
@@ -186,8 +192,16 @@ FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有�
   内存指令：load 检查 M0 全部 16 个元素，store 在 `cbo.inval` 后标量检查
   全部期望数据字（包括 strided gap sentinel）。该测试在带 `_zicbom` 的
   AME_spike 和全核 Difftest 上均通过。至此 138/138 条 Ztt 编码均有至少
-  一个有效的全核读值/自检用例；是否有一个单次串联全部指令的长负载、
-  以及预期 trap/UN 异常用例仍属后续工作。
+  一个有效的全核读值/自检用例；是否有一个单次串联全部指令的长负载仍属
+  后续工作。
+- 新增 `ztt-exceptions.elf`，用检查 `mcause`/`mepc` 的 trap handler 覆盖
+  6 个预期非法 trap（无所有权 Ztt/状态 CSR、MS off、只读 CSRRW/CSRRS、
+  Acc4 越界），并检查 M15/Acc3 合法边界和 unsupported-tuple UN。它发现
+  并修复了执行单元非法指令的 `mtval` 为 0 的问题（NewCSR 在
+  `TrapInstMod` 无记录时回退到 ROB trap 指令）；重建后全部 16 个全核用例
+  通过。错位 Ztt 访存（mtval 路径缺失）、M 索引越界（参考为 32 个 M
+  寄存器而 XSAI 为 16）和 owned 时清 MS 的合法性规则仍未覆盖，详见
+  [full-core-exceptions.md](full-core-exceptions.md)。
 - Ztt store 能被 Ztt load 路径看到，但预热过的标量 L1D 行会保留旧值；
   `ztt-mem-store-i32-scalar.S` 是未做 cache maintenance 的失败控制用例。
   当前 Ztt 内存路径仍是 `uncache_xbar` 的非缓存 L2 路径，尚未与标量
