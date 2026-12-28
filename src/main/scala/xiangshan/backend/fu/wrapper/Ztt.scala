@@ -66,12 +66,22 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
   val pageFaultReg = RegInit(false.B)
   val accessFaultReg = RegInit(false.B)
   val guestPageFaultReg = RegInit(false.B)
+  val msInitReg = RegInit(false.B)
 
   io.in.ready := issue.io.issueReady && !doneReg
   issue.io.issueValid := io.in.fire
   issue.io.issueInstr := io.in.bits.data.imm(31, 0)
   issue.io.issueRs1 := io.in.bits.data.src(0)
   issue.io.issueRs2 := io.in.bits.data.src(1)
+
+  // ZttState pulses msInit while a successful acquire/release executes, before
+  // the issue done state. Capture it until the result is written back.
+  when(issue.io.issueValid) {
+    msInitReg := false.B
+  }
+  when(issue.io.msInit) {
+    msInitReg := true.B
+  }
 
   when(issue.io.issueDone) {
     doneReg := true.B
@@ -90,6 +100,7 @@ class ZttFU(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg) {
 
   io.out.valid := doneReg
   io.out.bits.res.data := dataReg
+  io.out.bits.res.msInit.get := msInitReg
   io.out.bits.ctrl.rfWen.get := wenReg
   io.out.bits.ctrl.exceptionVec.get := 0.U.asTypeOf(io.out.bits.ctrl.exceptionVec.get)
   io.out.bits.ctrl.exceptionVec.get(illegalInstr) := illegalReg

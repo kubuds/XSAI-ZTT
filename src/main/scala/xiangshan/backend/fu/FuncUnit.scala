@@ -73,6 +73,7 @@ class FuncUnitDataOutput(cfg: FuConfig)(implicit p: Parameters) extends XSBundle
   val data      = UInt(cfg.destDataBits.W)
   val fflags    = OptionWrapper(cfg.writeFflags, UInt(5.W))
   val vxsat     = OptionWrapper(cfg.writeVxsat, Vxsat())
+  val msInit    = OptionWrapper(cfg.isZtt, Bool())
   val redirect  = OptionWrapper(cfg.hasRedirect, ValidIO(new Redirect))
 }
 

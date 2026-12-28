@@ -36,6 +36,7 @@ class CSR(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg)
   val vlFromPreg = csrIn.vpu.vl
 
   val setMsDirty = csrIn.mpu.dirty_ms
+  val setMsInit = csrIn.mpu.ms_init
   val mtilemFromPreg = csrIn.mpu.mtilem
   val mtilenFromPreg = csrIn.mpu.mtilen
   val mtilekFromPreg = csrIn.mpu.mtilek
@@ -166,6 +167,7 @@ class CSR(cfg: FuConfig)(implicit p: Parameters) extends FuncUnit(cfg)
   csrMod.io.fromRob.commit.vtype.bits.VLMUL := setVtype.bits(2, 0)
 
   csrMod.io.fromRob.commit.msDirty := setMsDirty
+  csrMod.io.fromRob.commit.msInit := setMsInit
   csrMod.io.fromRob.commit.mtilem := mtilemFromPreg
   csrMod.io.fromRob.commit.mtilen := mtilenFromPreg
   csrMod.io.fromRob.commit.mtilek := mtilekFromPreg

@@ -171,6 +171,7 @@ object CSRBundles {
     val vstart  = ValidIO(Vstart())
 
     val msDirty = Bool()
+    val msInit = Bool()
     val mtilem  = UInt(XLEN.W)
     val mtilen  = UInt(XLEN.W)
     val mtilek  = UInt(XLEN.W)

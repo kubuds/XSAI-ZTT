@@ -574,7 +574,9 @@ class MstatusModule(implicit override val p: Parameters) extends CSRModule("MSta
   }
 
   if (p(XSCoreParamsKey).HasZtt) {
-    when (robCommit.msDirty || writeMCSR) {
+    when (robCommit.msInit) {
+      reg.MS := ContextStatus.Initial
+    }.elsewhen (robCommit.msDirty || writeMCSR) {
       assert(reg.MS =/= ContextStatus.Off, "The [m|s]status.MS should not be Off when set dirty, please check decode")
       reg.MS := ContextStatus.Dirty
     }

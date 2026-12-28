@@ -36,6 +36,7 @@ import xiangshan.backend.trace._
 import xiangshan.backend.decode.isa.bitfield.{OPCODE5Bit, XSInstBitFields}
 import xiangshan.backend.fu.NewCSR.CSROoORead
 import yunsuan.{VfaluType, VipuType}
+import _root_.ztt.ZttStateDirty
 
 class Rename(implicit p: Parameters) extends XSModule with HasCircularQueuePtrHelper with HasPerfEvents {
 
@@ -435,7 +436,8 @@ class Rename(implicit p: Parameters) extends XSModule with HasCircularQueuePtrHe
         // matrix store doesn't dirty matrix state
         FuTypeOrR(in.bits.fuType, FuType.mma) ||
         FuTypeOrR(in.bits.fuType, FuType.marith) ||
-        FuTypeOrR(in.bits.fuType, FuType.ztt) ||
+        (FuTypeOrR(in.bits.fuType, FuType.ztt) &&
+          ZttStateDirty.mayModify(in.bits.instr(31, 0))) ||
         (FuTypeOrR(in.bits.fuType, FuType.mls) && MldstOpType.isLoad(in.bits.fuOpType))
         ).reverse)
     ).orR)

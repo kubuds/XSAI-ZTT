@@ -154,6 +154,7 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
   // Which one is proper to use?
   val amuCtrlWBs = io.writeback.filter(x => x.bits.amuCtrl.nonEmpty).toSeq
   val vxsatWBs = io.exuWriteback.filter(x => x.bits.vxsat.nonEmpty).toSeq
+  val msInitWBs = io.exuWriteback.filter(x => x.bits.msInit.nonEmpty).toSeq
   val branchWBs = io.exuWriteback.filter(_.bits.params.hasBrhFu).toSeq
   val jmpWBs = io.exuWriteback.filter(_.bits.params.hasJmpFu).toSeq
   val csrWBs = io.exuWriteback.filter(x => x.bits.params.hasCSR).toSeq
@@ -801,6 +802,12 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
   val dirty_fs = io.commits.isCommit && VecInit(dirtyFs).asUInt.orR
   val dirty_vs = io.commits.isCommit && VecInit(dirtyVs).asUInt.orR
   val dirty_ms = io.commits.isCommit && VecInit(dirtyMs).asUInt.orR
+  val msInit = (0 until CommitWidth).map(i => {
+    val v = io.commits.commitValid(i)
+    val info = io.commits.info(i)
+    v & info.msInit.getOrElse(false.B)
+  })
+  val ms_init = io.commits.isCommit && VecInit(msInit).asUInt.orR
 
   val resetVstart = dirty_vs && !io.vstartIsZero
 
@@ -914,6 +921,7 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
   io.csr.vxsat    := RegNextWithEnable(vxsat)
 
   io.csr.dirty_ms := GatedValidRegNext(dirty_ms)
+  io.csr.ms_init := GatedValidRegNext(ms_init)
 
   // commit load/store to lsq
   val ldCommitVec = VecInit((0 until CommitWidth).map(i => io.commits.commitValid(i) && io.commits.info(i).commitType === CommitType.LOAD))
@@ -1101,6 +1109,7 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
   })
   val fflags_wb = fflagsWBs
   val vxsat_wb = vxsatWBs
+  val msInit_wb = msInitWBs
   val amuCtrl_wb = amuCtrlWBs
   for (i <- 0 until RobSize) {
 
@@ -1166,6 +1175,16 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
       robEntries(i).vxsat := robEntries(i).vxsat | vxsatRes
     }
 
+    val msInitCanWbSeq = msInit_wb.map(writeback => writeback.valid && writeback.bits.robIdx.value === i.U)
+    val msInitRes = msInitCanWbSeq.zip(msInit_wb).map { case (canWb, wb) => Mux(canWb, wb.bits.msInit.get, false.B) }.fold(false.B)(_ | _)
+    robEntries(i).msInit.foreach { x =>
+      when(isFirstEnq) {
+        x := false.B
+      }.elsewhen(msInitRes) {
+        x := true.B
+      }
+    }
+
     // trace
     val taken = branchWBs.map(writeback => writeback.valid && writeback.bits.robIdx.value === i.U && writeback.bits.redirect.get.bits.cfiUpdate.taken).reduce(_ || _)
     when(robEntries(i).valid && Itype.isBranchType(robEntries(i).traceBlockInPipe.itype) && taken){
@@ -1229,6 +1248,12 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
     val vxsatCanWbSeq = vxsat_wb.map(writeback => writeback.valid && writeback.bits.robIdx.value === needUpdateRobIdx(i))
     val vxsatRes = vxsatCanWbSeq.zip(vxsat_wb).map { case (canWb, wb) => Mux(canWb, wb.bits.vxsat.get, 0.U) }.fold(false.B)(_ | _)
     needUpdate(i).vxsat := Mux(!robBanksRdata(i).valid && instCanEnqFlag, 0.U, robBanksRdata(i).vxsat | vxsatRes)
+
+    val msInitCanWbSeq = msInit_wb.map(writeback => writeback.valid && writeback.bits.robIdx.value === needUpdateRobIdx(i))
+    val msInitRes = msInitCanWbSeq.zip(msInit_wb).map { case (canWb, wb) => Mux(canWb, wb.bits.msInit.get, false.B) }.fold(false.B)(_ | _)
+    needUpdate(i).msInit.foreach { x =>
+      x := Mux(!robBanksRdata(i).valid && instCanEnqFlag, false.B, robBanksRdata(i).msInit.get | msInitRes)
+    }
 
     if (HasMatrixExtension) {
       val mcfgCanWbSeq = mcfgWBs.map(writeback => writeback.valid && writeback.bits.robIdx.value === needUpdateRobIdx(i))

@@ -634,6 +634,7 @@ class NewCSR(implicit val p: Parameters) extends Module
         m.robCommit.vl      := RegNext          (io.fromRob.commit.vl)
         m.robCommit.vstart  := RegNextWithEnable(io.fromRob.commit.vstart)
         m.robCommit.msDirty := GatedValidRegNext(io.fromRob.commit.msDirty)
+        m.robCommit.msInit := GatedValidRegNext(io.fromRob.commit.msInit)
         m.robCommit.mtilem  := RegNext          (io.fromRob.commit.mtilem)
         m.robCommit.mtilen  := RegNext          (io.fromRob.commit.mtilen)
         m.robCommit.mtilek  := RegNext          (io.fromRob.commit.mtilek)

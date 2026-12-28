@@ -57,6 +57,7 @@ object RobBundles extends HasCircularQueuePtrHelper {
     val wflags = Bool()
     val dirtyVs = Bool()
     val dirtyMs = OptionWrapper(HasMatrixExtension || HasZtt, Bool())
+    val msInit = OptionWrapper(HasZtt, Bool())
     val commitType = CommitType()
     val ftqIdx = new FtqPtr
     val ftqOffset = UInt(log2Up(PredictWidth).W)
@@ -138,6 +139,7 @@ object RobBundles extends HasCircularQueuePtrHelper {
     val dirtyFs = Bool()
     val dirtyVs = Bool()
     val dirtyMs = OptionWrapper(HasMatrixExtension || HasZtt, Bool())
+    val msInit = OptionWrapper(HasZtt, Bool())
   }
 
   def connectEnq(robEntry: RobEntryBundle, robEnq: DynInst): Unit = {
@@ -198,6 +200,7 @@ object RobBundles extends HasCircularQueuePtrHelper {
     robCommitEntry.dirtyFs := robEntry.fpWen || robEntry.wflags
     robCommitEntry.dirtyVs := robEntry.dirtyVs
     robCommitEntry.dirtyMs.foreach(_ := robEntry.dirtyMs.get)
+    robCommitEntry.msInit.foreach(_ := robEntry.msInit.get)
     robCommitEntry.needFlush := robEntry.needFlush
     robCommitEntry.traceBlockInPipe := robEntry.traceBlockInPipe
     robCommitEntry.debug_pc.foreach(_ := robEntry.debug_pc.get)
@@ -256,6 +259,7 @@ class RobCSRIO(implicit p: Parameters) extends XSBundle {
   val dirty_vs   = Output(Bool())
 
   val dirty_ms   = Output(Bool())
+  val ms_init    = Output(Bool())
   val perfinfo   = new Bundle {
     val retiredInstr = Output(UInt(7.W))
   }

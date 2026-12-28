@@ -734,6 +734,7 @@ class BackendInlinedImp(override val wrapper: BackendInlined)(implicit p: Parame
   csrio.mpu.mtilen := ZeroExt(debugMtilen_s1, XLEN)
   csrio.mpu.mtilek := ZeroExt(debugMtilek_s1, XLEN)
   csrio.mpu.dirty_ms := ctrlBlock.io.robio.csr.dirty_ms
+  csrio.mpu.ms_init := ctrlBlock.io.robio.csr.ms_init
 
   csrio.exception := ctrlBlock.io.robio.exception
   csrio.robDeqPtr := ctrlBlock.io.robio.robDeqPtr

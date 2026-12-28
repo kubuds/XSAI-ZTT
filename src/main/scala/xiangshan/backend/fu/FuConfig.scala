@@ -182,6 +182,7 @@ case class FuConfig (
   def isDiv: Boolean = fuType == FuType.div
 
   def isCsr: Boolean = fuType == FuType.csr
+  def isZtt: Boolean = fuType == FuType.ztt
 
   def isBrh: Boolean = fuType == FuType.brh
 

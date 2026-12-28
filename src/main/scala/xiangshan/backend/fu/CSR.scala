@@ -68,6 +68,7 @@ class MpuCsrIO(implicit p: Parameters) extends XSBundle {
   val mtilek = Output(UInt(XLEN.W))
 
   val dirty_ms = Output(Bool())
+  val ms_init = Output(Bool())
 }
 
 class PerfCounterIO(implicit p: Parameters) extends XSBundle {
