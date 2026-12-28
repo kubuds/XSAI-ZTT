@@ -185,17 +185,42 @@ rebuilt `ZttDifftestConfig`/单核模型）：
 |---|---|
 | `build/ztt-sweep-acc.elf` | `-C 20000`，RC 0，pc `0x8000056c`（`pass_loop`），`instrCnt=6834`，host 176.5 s；checksum `0xcc6ed6d889d4c035` |
 
-## 6. 仍未完成
+## 6. 第四批：FP32 frint 与 scale（10 条）
 
-- 累计读值自检覆盖 100 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
-  整数指令、11 条 Acc/2D/packed 指令）。尚未进入该读值扫频的 38 条为：
-  FP32 math/frint/scale 22 条、管理指令 6 条、内存指令 10 条；其中部分已在
-  既有短冒烟、访存、GEMM 或单元/集成测试中出现。
+新增 `docs/ztt/software/ztt-sweep-fpscale.S`，由
+`docs/ztt/software/gen_ztt_fpscale_sweep.py` 生成，覆盖：
+
+- `mfrintm.ew`、`mfrintn.ew`、`mfrintp.ew`、`mfrintz.ew` 4 条；
+- `mldexp.ew`、`mldexp.ew.x`、`mldexpacc.ew`、`mldexpacc.ew.x`、
+  `mrdexp.ew`、`mrdexpacc.ew` 6 条。
+
+用例设置：
+
+- M1 为 FP32 数据（含正负小数、2 的幂等）；M2 先为 FP32 数据供 X 形式
+  使用，随后用 `msettyp M2, x27` 切换为 int32 并填入指数 1..16，供
+  non-X 形式使用。标量指数为 `x5=2`。
+- 每个 case 清 M0 为 FP32；X 形式从 M2 读 FP32 数据，non-X 形式从 M1/M2
+  读 FP32 数据和 int32 指数；观察 M0 的 0/4/5/15 lane。
+- 本批只选用 `frint`/`ldexp`/`rdexp` 这些可由标准精确舍入和指数缩放
+  定义的路径；不涉及 CORE-MATH 逐位可能不同的超越函数近似。
+
+全核结果（重建模型，`-O1` MEFreeList 变通）：
+
+| 测试 | 结果 |
+|---|---|
+| `build/ztt-sweep-fpscale.elf` | `-C 15000`，RC 0，pc `0x80000434`（`pass_loop`），`instrCnt=4893`，host 157.0 s；checksum `0xbc78cf1704018f01` |
+
+## 7. 仍未完成
+
+- 累计读值自检覆盖 110 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
+  整数指令、11 条 Acc/2D/packed 指令、10 条 FP32 frint/scale 指令）。
+  尚未进入该读值扫频的 28 条为：FP32 trans/derived 12 条、管理指令 6 条、
+  内存指令 10 条；其中部分已在既有短冒烟、访存、GEMM 或单元/集成测试中
+  出现。
   - 管理：`ame.acquire`、`ame.release`、`agettyp`、`asettyp`、`mgettyp`、
     `msettyp`；
-  - FP32：`mfrint{m,n,p,z}.ew`，`mcos`/`mexp2`/`mlog2`/`mrec`/`mrsqrt`/
-    `msin`/`msqrt`/`mtanh`，以及 `mldexp*`、`mlog2sub*`、`msublog2*`、
-    `mrdexp*`；
+  - FP32：`mcos`/`mexp2`/`mlog2`/`mrec`/`mrsqrt`/`msin`/`msqrt`/`mtanh`
+    以及 `mlog2sub.ew/.ew.x`、`msublog2.ew/.ew.x`；
   - 内存：`{mls,mss}.{rm,1r,cm,st,tst}`。
 - 尚未加入全核关键异常、边界和状态转换的集中用例（非法/UN/越界索引、
   未持有所有权、错位访存、CSR 只读、MS 状态转换等）。

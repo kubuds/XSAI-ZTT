@@ -85,6 +85,10 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   `mpack`/`munpack`, using dedicated packed M6/M9 registers and Acc0 seeds.
   It passes Difftest at `-C 20000` with checksum `0xcc6ed6d889d4c035`; this
   raises the instruction-level readback coverage to 100/138.
+- Full-core FP32 frint/scale sweep: `ztt-sweep-fpscale.elf` covers the four
+  `mfrint*` modes and the six `mldexp*`/`mrdexp*` exponent-scale forms with
+  exact standard FP32 inputs.  It passes Difftest at `-C 15000` with checksum
+  `0xbc78cf1704018f01`; readback coverage is now 110/138.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
@@ -134,9 +138,10 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
 - **Full-core workload coverage.**  The full-core runs now cover the
   acquire/msettyp/release smoke, int32 Ztt load/store, one- and
   four-iteration int32 4x4 GEMMs, the 51-case integer 1D sweep, the 30-case
-  M-destination sweep, the 11-case Acc/2D/packed sweep and all eight
-  debug-move encodings.  They do not yet run all 138 encodings, FP32 GEMM, a
-  kernel, OpenBLAS, llama.cpp or a multi-core workload.
+  M-destination sweep, the 11-case Acc/2D/packed sweep, the 10-case FP32
+  frint/scale sweep and all eight debug-move encodings.  They do not yet run
+  all 138 encodings, FP32 GEMM, a kernel, OpenBLAS, llama.cpp or a multi-core
+  workload.
 - **DTLB/PMP/exception end-to-end coverage.**  The dedicated Ztt DTLB
   requestor, PMP requestor, TL denied/corrupt handling and Ztt exception vector
   are implemented and covered at module/engine/ExeUnit/elaboration level.
