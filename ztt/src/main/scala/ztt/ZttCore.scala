@@ -131,8 +131,11 @@ class ZttCore(val p: ZttParams = ZttParams()) extends Module {
   val isCsr = io.rawValid && isCsrOp && isZttCsrAddr
   val csrOp = io.rawInstr(13, 12)
   val csrSrc = Mux(io.rawInstr(14), io.rawInstr(19, 15).pad(64), io.rawRs1)
+  // CSRRS/CSRRC (and their immediate forms) are writes when their rs1/zimm
+  // field is non-zero, even if the source register value is zero.  CSRRW and
+  // CSRRWI always write.
   val csrWrite = Mux(csrOp === 1.U, true.B,
-    Mux(csrOp === 2.U || csrOp === 3.U, csrSrc =/= 0.U, false.B))
+    Mux(csrOp === 2.U || csrOp === 3.U, io.rawInstr(19, 15) =/= 0.U, false.B))
   val csrWdata = Mux(csrOp === 1.U, csrSrc,
     Mux(csrOp === 2.U, state.io.csrRdata | csrSrc, state.io.csrRdata & ~csrSrc))
 
