@@ -1,85 +1,156 @@
 # XSAI 全核仿真构建与 Ztt 负载入口
 
-日期：2026-12-27
+日期：2026-12-28
 
 ## 当前状态
 
-`ZttDifftestConfig` 和 `ZttDifftestTopElabTest` 已验证完整 `XSTop` 可以在
-Difftest 打开时完成 elaboration。AME_spike 侧的基础 `ref_state_t` /
-`difftest_init_v2` ABI 适配也已完成 ABI 往返测试。
+`ZttDifftestConfig` 的完整 `XSTop` Verilator 仿真器已经在新的 64 核
+Debian 12 主机上完成构建，并通过了使用真实 issue queue/ROB/writeback
+路径的 Spike-vs-RTL Difftest 冒烟测试。
 
-全核构建本轮已经到达以下阶段：
+最终构建和运行结果：
 
-1. `XiangShanSim` 的完整 elaboration 生成约 1.8 GB `SimTop.fir`；
-2. 直接使用 firtool 将 FIR 转成 2248 个 SystemVerilog 文件，并生成/处理
-   SRAM 宏；
-3. 使用 Verilator 生成 7442 个 C++ 仿真文件；在 `--flatten --no-assert`
-   优化下 C++ 模型约 1.6 GB；
-4. C++ emulator 编译未完成：本环境在 10 分钟内只编译出 64 个对象文件，
-   随后被外部终止，且缺少 `sqlite3.h`，因此 ChiselDB 需要关闭。PCH 已生成；
-   在 PCH 之后再次进行 10 分钟编译时对象数仍为 64，进程停在
-   `VSimTop_vm_classes_Slow_*.cpp` 并被外部终止。
+| 项目 | 结果 |
+|---|---|
+| 配置 | `ZttDifftestConfig`，1 核，`WITH_CHISELDB=0` |
+| `SimTop.fir` | 约 1.4 GiB |
+| 生成的 SystemVerilog | 2181 个文件 |
+| Verilator 生成的 C++ | 7827 个文件 |
+| 生成的 emulator | 约 143 MiB |
+| 仿真运行 | `-C 5000`，退出码 0 |
+| Difftest | 首个指令提交后启用，全程无 mstatus/mstatus.SD 或状态不匹配 |
+| 运行统计 | `instrCnt = 620`，`cycleCnt = 5000`，host time 约 51 秒 |
 
-因此下面记录的是**已准备的入口与当前构建断点**，尚不是通过验证的全核运行
-结果。要完成构建，需要长时间运行的构建主机（本环境 600 秒命令限制和
-8 核资源不足）或与 Ztt 配置匹配的预构建 emulator。
+冒烟程序执行 `ame.acquire`、`msettyp`、`ame.release`，随后写 `tohost` 并进入
+循环。本次运行在 `pc = 0x80000030` 处到达周期上限而正常退出，尚未依赖
+`tohost` 触发主机退出。
 
-## 1. 构建全核仿真器
+## 1. 构建环境
 
-在设置好 Mill、RISC-V 工具链和 Verilator 的 XiangShan 环境中：
+本次主机为 `wuwei-debian-01`（Debian 12，64 核，约 1 TiB 内存）。
+系统自带的 RISC-V/CMake/Ninja 工具和环境之外的依赖放在 `~/tools`：
+
+- Temurin JDK 21；
+- Mill 0.12.3；
+- firtool 1.62.1；
+- 从源码构建的 Verilator 5.048（主机 glibc 2.36，不能直接运行本地
+  glibc 2.38 的 Verilator）；
+- conda GCC 13，用于支持 AME_spike 的 `__bf16` 类型；
+- Boost 头文件和库；
+- DTC 1.7。
+
+环境脚本为 `~/tools/xsai-env.sh`。由于系统没有 `sqlite3.h`，ChiselDB
+保持关闭。
+
+## 2. 构建全核仿真器
+
+在已经设置好 Mill、firtool、JDK 和 Verilator 的 XiangShan 环境中：
 
 ```bash
-cd "$XSAI"
-NO_XSDEV_IMAGE=1 NOOP_HOME="$XSAI" WITH_CHISELDB=0 \
-  make emu CONFIG=ZttDifftestConfig NUM_CORES=1 -j8
+source ~/tools/xsai-env.sh
+export NO_XSDEV_IMAGE=1 WITH_CHISELDB=0
+cd ~/xsai-ztt
+
+make emu CONFIG=ZttDifftestConfig NUM_CORES=1 WITH_CHISELDB=0 \
+  EMU_OPTIMIZE=-O2 OPT_FAST=-O2 \
+  VERILATOR=$HOME/tools/verilator-j64 RTL_SUFFIX=sv \
+  TIME_CMD= JVM_XMX=64G -j64
 ```
 
-`NO_XSDEV_IMAGE=1` 避免开发容器依赖，`WITH_CHISELDB=0` 避免在没有
-`sqlite3.h` 的环境中编译 ChiselDB 相关 C++。
+`NO_XSDEV_IMAGE=1` 避免开发容器镜像依赖，`WITH_CHISELDB=0` 避免缺少
+SQLite 头文件时的 ChiselDB C++ 编译。`TIME_CMD=` 为空适用于没有 GNU
+`time` 命令的最小环境。
 
-在当前环境中，完整 XSAI Verilog 生成可以超过 5 分钟；如果构建进程被
-执行环境的超时终止，可以保留 `build/rtl/SimTop.fir`，使用 firtool 单独
-完成降级，再生成 SRAM 宏，之后继续 Verilator C++ 生成和编译。
-
-## 2. 编译 Ztt 冒烟负载
-
-`docs/ztt/amespike-smoke.S` 设置 `mstatus.MS`，执行 `ame.acquire`、
-`msettyp`、`ame.release`，并写 `tohost`。由于 Ztt 指令使用 `.word` 编码，
-可以按普通 RV64GC 编译：
+本次最终构建使用了等价的二阶段方式：先让 `make emu-mk` 以 `-O0` 生成
+Verilator C++（生成速度和资源占用更可控），再重新编译 C++ 为 `-O2`：
 
 ```bash
-cd "$XSAI"
+source ~/tools/xsai-env.sh
+export NO_XSDEV_IMAGE=1 WITH_CHISELDB=0
+cd ~/xsai-ztt
+
+make emu-mk CONFIG=ZttDifftestConfig NUM_CORES=1 WITH_CHISELDB=0 \
+  EMU_OPTIMIZE=-O0 VERILATOR=$HOME/tools/verilator-j64 RTL_SUFFIX=sv \
+  TIME_CMD= JVM_XMX=64G -j64
+
+make -C build/verilator-compile -f VSimTop.mk -B \
+  OPT_FAST=-O2 OPT_SLOW=-O2 -j64
+```
+
+两种方式都生成 `build/verilator-compile/emu`；`build/emu` 符号链接到它。
+当 Verilator C++ 生成阶段被中断时，可以保留 `build/rtl` 的 RTL 和
+`build/verilator-compile/VSimTop.mk`，在确认 RTL 是最新版本后重新执行
+C++ 编译步骤。
+
+## 3. 编译 Ztt 冒烟负载
+
+`docs/ztt/amespike-smoke.S` 设置 `mstatus.MS`，执行 `ame.acquire`、
+`msettyp`、`ame.release`，并写 `tohost`。Ztt 指令使用 `.word` 编码，
+因此可以按普通 RV64GC 工具链汇编：
+
+```bash
+cd ~/xsai-ztt
 $RISCV_GCC -nostdlib -static -no-pie -march=rv64imafdc -mabi=lp64d \
   -T docs/ztt/amespike-smoke.ld \
   -o build/ztt-smoke.elf docs/ztt/amespike-smoke.S
 ```
 
-## 3. 启动与 Difftest
+## 4. 启动与 Difftest
+
+AME_spike 参考库由 conda GCC 13 构建；运行时需要把它对应的 GCC 运行库
+加入 `LD_LIBRARY_PATH`，否则加载 `riscv64-spike-so` 会缺少
+`libgcc_s.so.1` 的 GCC 13 符号版本：
 
 ```bash
-cd "$XSAI"
-./build/emu -b 0 -e 0 -C 200000 \
-  --diff="$AME_SPIKE/difftest/build/riscv64-spike-so" \
-  -i build/ztt-smoke.elf
+cd ~/xsai-ztt
+export LD_LIBRARY_PATH=$HOME/tools/gcc13/lib:$HOME/.local/lib
+
+./build/emu -i build/ztt-smoke.elf \
+  --diff=$HOME/ame-spike/difftest/build/riscv64-spike-so \
+  -C 5000 -b 0 -e 0
 ```
 
-或者使用封装入口脚本：
+本次关键输出：
 
-```bash
-docs/ztt/run-full-core.sh --build
+```text
+The first instruction of core 0 has commited. Difftest enabled.
+Core 0: EXCEEDING CYCLE/INSTR LIMIT at pc = 0x80000030
+Core-0 instrCnt = 620, cycleCnt = 5,000, IPC = 0.124000
+Core 0: Host time spent: 51,147ms
 ```
 
-脚本默认使用 200000 个周期上限；`amespike-smoke.S` 以 `tohost` 结束，
-因此本次运行依赖 `-C` 周期上限退出。当前尚未验证该路径的退出行为。
+退出码为 0。该运行经过 XSAI 的取指、译码、issue queue、ExeUnit、ROB
+提交和 CSR 更新路径；参考模型为 AME_spike v2 Difftest 适配器。
 
-## 4. 仍未完成的验证
+`docs/ztt/run-full-core.sh` 也封装了 ELF 汇编和启动入口，可用
+`XSAI_ROOT`、`AME_SPIKE_ROOT`、`RISCV_GCC` 和 `MAX_CYCLES` 覆盖默认值。
 
-- 7442 个 Verilator C++ 文件的编译/链接和 `build/emu` 生成；
-- 尚未执行 `build/emu` 启动；
-- 尚未验证 XSAI `ZttDifftestConfig` 与 AME_spike v2 参考库的
-  Spike-vs-RTL Difftest 结果；
-- 尚未验证 `difftest_exec`、内存加载和异常路径；
-- AME_spike 的 trigger/`sdtrig`、AME 矩阵 replay 和真实 issue/ROB
-  路径仍不在当前验证范围内。
+## 5. 本次全核路径中修正的问题
 
-在完成上述验证前，不能把本入口描述为“全核启动已通过”。
+- `ZttMemEngine` 在非阻塞 TLB 请求下始终保持 `resp.ready = true`，避免
+  `TLBNonBlock` 因空闲时 ready 为低而断言。
+- AME_spike 的 `set_regs_v2` 在加载 FP/vector 状态时临时打开
+  `FS`/`VS`，加载完成后恢复 DUT 原本的 `mstatus`/`sstatus`/`vsstatus`，
+  避免 `FS`/`VS` 关闭时触发 Spike 的 dirty 断言。
+- AME_spike 的 `htif_t` 向量构造路径直接使用 `targs`，避开与 XSAI
+  `getopt` 全局状态冲突后 `getopt_long` 的空字符串失败。
+- XSAI 只对真正修改 Ztt 状态的操作设置 `mstatus.MS` Dirty；
+  `ame.acquire`、`ame.release` 等只读/状态边界操作单独处理。
+- `ame.acquire` 新获取和 `ame.release` 释放所有者时，由 Ztt
+  `msInit` 产生动作，经 `ExeUnit` → ROB 动态提交位 → CSR 将
+  `mstatus.MS`（以及虚拟模式下的 `vsstatus.MS`）置回 Initial；只有
+  真正写状态的操作才置 Dirty。该路径在本次冒烟测试中得到验证。
+
+## 6. 当前仍未覆盖的范围
+
+- 本次只运行了一个核心上的冒烟 ELF，尚未运行完整的 138 条 Ztt 指令
+  负载、多核启动、内核或 OpenBLAS/llama.cpp 等大负载；
+- 全核 PMP/PMA、TLB 异常和访存异常路径仍主要依靠模块级测试，尚未
+  在本次全核冒烟中逐项覆盖；
+- AME_spike 的 Ztt M/Acc 内部寄存器状态不在标准 `ref_state_t` 中；
+  可选 `ref_ame_replay_state_*` 接口已实现，但尚未在真实全核 replay
+  流程中使用；
+- AME_spike 仍不执行 Sdtrig 触发行为，trigger CSR 只在 v2 适配层中
+  通过影子状态保持 ABI 往返；
+- 本次通过 `-C` 周期上限结束，`tohost` 的主机退出语义尚未验证；
+- 串行化 Ztt 派发策略下的全核吞吐和性能尚未测量。

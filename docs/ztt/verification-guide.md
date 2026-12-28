@@ -2,7 +2,7 @@
 title: "AME Ztt v0.6 XSAI 原型"
 subtitle: "验证、编译与测试指南"
 lang: zh-CN
-date: "2026-12-27"
+date: "2026-12-28"
 toc-title: "目录"
 ---
 
@@ -19,12 +19,13 @@ toc-title: "目录"
 - 已知限制及其对验证结论的影响。
 
 本文描述的是一个**原型级 RTL/SoC 集成**，不是生产级 Ztt 核心。
-`XSTop` 当前只做了 elaboration，没有完成功能级全核仿真、全核性能评估
-或兼容 XSAI 新 DiffTest ABI 的参考模型运行。
+`XSTop` 已经完成完整 Verilator 构建，并在单核 `ztt-smoke.elf` 上完成了
+Spike-vs-RTL Difftest 冒烟；但完整 138 条指令负载、多核启动、全核
+PMP/TLB/异常负载和全核性能评估仍未覆盖。
 
 # 2. 当前交付与验证结论
 
-当前分支：`feat/ztt-v0.6`。
+当前分支：`feat/ztt-v0.6-futaba`。
 
 当前已经取得的验证结果：
 
@@ -32,17 +33,20 @@ toc-title: "目录"
 |---|---|
 | v0.6 指令编码 | 138/138 条进入 XSAI decode |
 | 独立 Ztt 测试 | 最近一次完整运行 62/62；当前工作树重新运行了受影响模块 |
-| XSAI Ztt 集成测试 | 共 82 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
+| XSAI Ztt 集成测试 | 共 83 项；完整 16 项 `ZttIntegrationTest` 曾通过；后续新增用例逐项运行 |
 | 完整 `XSTop` SoC elaboration | 通过（CHIRRTL 目标；Ztt、无 Ztt 和 Difftest 配置） |
 | `Backend` elaboration | 通过 |
 | AME_spike 独立模拟器 | 构建成功，11 个单元测试程序退出码 0，最小 Ztt 程序通过 |
-| XSAI 兼容的 `riscv64-spike-so` | 尚未完成；当前只有实验性的旧 ABI 适配器 |
-| 全核功能仿真/性能 | 尚未完成 |
+| XSAI 兼容的 `riscv64-spike-so` | 基础 v2 适配、ABI/replay 状态测试和 1 核全核 Difftest 冒烟通过；Sdtrig 和完整 Ztt 内部状态仍未覆盖 |
+| 全核 Verilator 仿真 | 完成构建；1 核 `ztt-smoke.elf` 的 Spike-vs-RTL Difftest 通过（620 条提交指令/5000 周期） |
+| 全核性能 | 尚未测量 |
 
 最后一次完整独立 Ztt 套件运行在较早提交上完成；当前分支上的定向回归
 （`ZttIssueTest`、`ZttMemTest`、`ZttCoreMemTest`、`ZttCoreTest`）通过。
 XSAI 侧的完整 16 项 `ZttIntegrationTest` 运行约 55 分钟；新增测试在其后
-逐个加入并运行。
+逐个加入并运行。当前树上重新运行了 `ZttStateDirtyTest`、
+`ZttMstatusDirtyTest`、`XSTopNoZttElabTest` 和 `ZttRobExceptionTest`，
+均通过；1 核全核 smoke 结果见第 7.4 节。
 
 # 3. 环境准备
 
@@ -169,7 +173,7 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly $classes
   `ZttAbsIntegrationTest`、`ZttAbsDiffIntegrationTest`、
   `ZttCompareIntegrationTest`、`ZttGatherIntegrationTest`、
   `ZttScatterIntegrationTest`、`ZttConvIntegrationTest`、
-  `ZttMemEngineTlbTest`、`ZttMstatusDirtyTest`、
+  `ZttMemEngineTlbTest`、`ZttMstatusDirtyTest`、`ZttStateDirtyTest`、
   `XSTopNoZttElabTest`、`ZttDifftestTopElabTest`、`ZttRobExceptionTest` 等。
   `XSTopNoZttElabTest` 是不启用 Ztt 的完整 SoC elaboration 回归，
   `ZttDifftestTopElabTest` 验证打开 Difftest 的完整 SoC elaboration。
@@ -306,9 +310,15 @@ AME_spike 的本地基础适配层已支持 XSAI 的 `ref_state_t` /
 详细布局、构建和测试命令见 [amespike-v2-adapter.md](amespike-v2-adapter.md)。
 可选 AME replay 状态接口已实现完整 Ztt state 保存/恢复，并完成 ABI 往返
 检查；适配层 ABI 测试也通过 `difftest_exec` 执行了 `ame.acquire`/CSR
-读取，并在 `ame.release` 后恢复 replay state 验证 `ameown`。但 XSAI 全核
-仿真、真实多核启动/加载和真实 replay 流程
-尚未完成，因此仍不能把当前适配层描述为已完成全核 DiffTest。
+读取，并在 `ame.release` 后恢复 replay state 验证 `ameown`。测试把执行状态
+的 `FS`/`VS` 初始设为关闭，以验证 `set_regs_v2` 的临时打开/恢复路径。
+
+2026-12-28 已完成 `ZttDifftestConfig` 全核 Verilator 构建，并在 1 核
+`ztt-smoke.elf` 上通过 Spike-vs-RTL Difftest：620 条提交指令、5000 周期、
+退出码 0，无状态不匹配。该运行经过真实 issue/ROB 路径和
+`mstatus.MS` Dirty/Initial 转换路径；当前仍未覆盖完整 138 条指令、大负载、
+多核启动、全核 PMP/TLB/异常负载、真实 replay 流程和 Sdtrig。构建、命令和
+详细限制见 [full-core-sim.md](full-core-sim.md)。
 
 # 8. 性能测量复现
 
@@ -368,31 +378,31 @@ mill -i -Djvm-xmx=16G xiangshan.test.testOnly xiangshan.ZttMemEngineTlbTest
 
 当前原型尚未完成下列生产级能力，因此验证时不应把这些项目当作已通过：
 
-1. **虚拟内存异常语义**：已支持可选 TLB 翻译、TLB page/guest-page/access
-   fault 以及 TL denied/corrupt 到 Ztt load/store exception vector 的传播；
-   XSAI PMPChecker 的失败响应已接入 `ZttMemEngine` 并通过引擎级注入测试，
-   但仍缺完整 PMP CSR 编程/full-core 端到端验证。
-2. **DTLB 与异常语义**：已分配专用 Ztt DTLB requestor，并调整了加载 TLB、
-   PTW filter、getGpa 和 PMP 端口偏移；`ZttConfig` 不再要求关闭 prefetcher。
-   仍缺功能级全核访存回归和 PMP/PMA 端到端验证。
-3. **ordering/replay/ROB**：Ztt 指令现在通过 decode 级 `waitForward` 与
-   `blockBackward` 保守串行化，Rename 也保留 Ztt CSR-read 形式指令的这两个
-   标志，确保只在 ROB 为空时派发并阻塞后续派发；
-   这提供保守 ordering 并避免 Ztt 内部状态被推测回滚，但吞吐代价尚未测量。
-   Ztt 异常信息已通过专用 writeback group 进入 `ExceptionGen`；显式 replay
-   和真实 issue/ROB 全路径语义仍未验证。
-4. **真实 issue/ROB 执行**：ZttFU 没有经过真实的 issue queue/ROB 全路径
-   功能验证。
-5. **完整核心仿真和性能**：`XSTop` 只通过 elaboration，未完成全核功能仿真
-   或全核性能测量。
-6. **DiffTest 参考模型**：AME_spike 已实现基础 v2 ABI 适配层并通过
-   ABI 往返测试，但尚未完成全核启动/加载和真实 Spike-vs-RTL Difftest；
-   可选 AME replay 状态接口已实现完整 Ztt state 保存/恢复，但尚未在真实
-   XSAI replay 流程中验证；trigger CSR 状态已由 v2 适配层影子保存，但
-   Sdtrig 执行尚未支持。
-7. **mstatus.MS 全路径**：decode 拒绝和 `MstatusModule` 的
-   Initial→Dirty 测试已经完成，但真实 Rename→ROB→CSR 全流程的行为测试
-   仍缺少。
+1. **访存/PMP/异常全核覆盖**：已实现专用 Ztt DTLB requestor、PMP
+   requestor、TL denied/corrupt 处理，以及 TLB/PMP/异常向 Ztt
+   load/store exception vector 的传播；`ZttMemEngine`、ExeUnit、PMP 和
+   elaboration 级别的测试已通过。全核冒烟负载只执行管理指令，尚未在
+   全核中运行 PMP/PMA、TLB 异常和访存异常负载。
+2. **ordering/replay/ROB**：Ztt 指令通过 decode 级 `waitForward` 与
+   `blockBackward` 保守串行化，避免 Ztt 内部状态被推测回滚；1 核全核
+   冒烟已通过真实 issue queue/ROB 路径。显式 replay 序列、异常交互和该
+   策略的吞吐代价仍未测量。
+3. **全核负载与多核**：当前全核 Difftest 只运行单核
+   `ame.acquire`/`msettyp`/`ame.release` 冒烟 ELF，尚未覆盖完整 138 条
+   指令、内核、OpenBLAS、llama.cpp 多核启动或长时间运行。
+4. **DiffTest 参考模型**：AME_spike 已实现 v2 ABI 适配、ABI 往返和 1 核
+   全核冒烟 Difftest；但 Ztt M/Acc 内部寄存器、datatype 和 ownership 不在
+   1400 字节标准 `ref_state_t` 中，可选 replay 状态接口也尚未在真实全核
+   replay 流程中验证；trigger CSR 状态由 v2 适配层影子保存，但 Sdtrig
+   执行尚未支持。
+5. **退出与异常**：全核运行通过 `-C` 周期上限结束，`tohost` 主机退出语义
+   和全核异常路径场景尚未验证。
+6. **全核性能**：`XSTop` 已完成构建，但完整 issue/ROB/cache/TLB 延迟和
+   串行化 Ztt 策略的全核吞吐尚未测量。
+7. **验证用本地存储**：`ZttLocalMem` 仍是位于 `FuConfig.zttLocalMem` 后的
+   验证专用 scratch memory，不是系统内存。
+8. **其他未完成项**：AME_spike 的 Sdtrig 执行行为、真实 replay 流程和更大
+   规模的多核/内存负载仍需要后续验证。
 
 # 11. 验证失败时先检查
 

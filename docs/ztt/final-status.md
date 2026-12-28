@@ -1,9 +1,12 @@
 # Ztt v0.6 XSAI implementation: final status
 
+Date: 2026-12-28
+
 This is a prototype implementation, not a production-complete Ztt core.  The
 architecture-level work is done through the XSAI decode/FU/ExeUnit/Backend and
-a first TileLink memory endpoint; the remaining work is the virtual-memory and
-ROB integration described below.
+the TileLink memory endpoint.  The full `ZttDifftestConfig` Verilator emulator
+has now been built and has run a Ztt smoke ELF through the real issue/ROB path
+with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
 
 ## Implemented and verified
 
@@ -18,6 +21,12 @@ ROB integration described below.
   when `HasZtt` is set.  The full XSAI Backend elaborates with this FU.
 - Ownership, descriptors, `amestatus.UN`, the seven Ztt CSRs, capability CSR
   read-only behavior, and the Ztt CSR read-modify-write path are implemented.
+- `mstatus.MS` is modeled with an exact read-only classification for Ztt
+  instructions.  State-writing instructions mark MS Dirty; `ame.acquire` when
+  a new owner is installed and `ame.release` when ownership is released drive
+  the Ztt-state `msInit` action through the ZttFU, ExeUnit writeback, ROB
+  commit payload and CSR module to set MS Initial.  The real issue/ROB path for
+  this transition is exercised by the full-core smoke test below.
 - The Ztt memory path is wired from ZttFU through `FuncUnitIO`, `ExeUnitIO`,
   `ExuBlockIO` and `BackendIO` into `MemBlock`.  `ZttMemEngine` converts each
   32-bit beat into TileLink Get/PutPartial on the uncached L2 xbar and is
@@ -33,9 +42,26 @@ ROB integration described below.
 - Standalone Ztt suite: 62/62 in the last full run.  At the current tree,
   targeted standalone regressions `ZttIssueTest`, `ZttMemTest`,
   `ZttCoreMemTest` and `ZttCoreTest` were rerun and passed.
-- XSAI Ztt integration suite: 82 tests (run as classes; full 16-test
-  `ZttIntegrationTest` passed in about 55 minutes before the later test
-  additions).
+- XSAI Ztt integration suite: 83 tests (the previous 82 plus the new
+  `ZttStateDirtyTest`).  The full 16-test `ZttIntegrationTest` passed in about
+  55 minutes on the earlier commit; targeted current-tree runs
+  `ZttStateDirtyTest`, `ZttMstatusDirtyTest`, `XSTopNoZttElabTest` and
+  `ZttRobExceptionTest` pass.
+- `ZttStateDirtyTest` checks that the exact read-only operations
+  (`ame.acquire`, `ame.release`, `agettyp`, `mgettyp`, `mss.1r` and the
+  `mmove*.x.m` forms) are classified as not modifying Ztt state, while a
+  representative modifying instruction is classified as modifying.
+- Full-core Verilator build: `ZttDifftestConfig`, 1 core,
+  `WITH_CHISELDB=0`, 1.4 GiB `SimTop.fir`, 2181 SystemVerilog files, 7827
+  Verilator C++ files, and a 143 MiB `build/verilator-compile/emu`.  The final
+  build generated the C++ model with `-O0` and compiled it with `-O2`.
+- Full-core Spike-vs-RTL Difftest smoke: `build/ztt-smoke.elf` (the
+  `ame.acquire`, `msettyp`, `ame.release` sequence) ran with
+  `-C 5000 -b 0 -e 0` and exited with code 0.  Difftest enabled after the first
+  commit; no register/CSR/state mismatch was reported.  At the cycle limit the
+  run was at `pc = 0x80000030` with `instrCnt = 620`, `cycleCnt = 5000`, and
+  host time 51.1 s.  This exercises the real issue queue, writeback and ROB
+  commit path, including the MS Dirty/Initial transition.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
@@ -63,9 +89,9 @@ ROB integration described below.
   loads the adapter library, calls `difftest_init_v2(1400)`, round-trips
   GPR/FPR/VRF/PC/CSR/FCSR and trigger state, checks the optional AME replay
   state save/restore round-trip, executes `ame.acquire` plus
-  `csrr x3, ameown` through `difftest_memcpy`/`difftest_exec`, releases
-  ownership, restores the saved replay state, and checks that `ameown` becomes
-  1 again; all pass.
+  `csrr x3, ameown` through `difftest_memcpy`/`difftest_exec` with FS/VS
+  disabled in the initial state, releases ownership, restores the saved replay
+  state, and checks that `ameown` becomes 1 again; all pass.
 
 ## Performance evidence
 
@@ -74,52 +100,35 @@ ROB integration described below.
 - ExeUnit acceptance-to-completion for `ame.acquire`: 2 cycles after
   acceptance in both single-FU and Alu/Ztt multi-FU tests.
 - ZttFU-to-`TLRAM` 16-beat `mss.1r`/`mls.1r`: 99 cycles each.  This excludes
-  TLB, L2, cache and system-memory effects.  Full-core throughput under the
-  serializing Ztt dispatch policy has not been measured.
+  TLB, L2, cache and system-memory effects.
+- The full-core smoke run took about 51 seconds of host time for 5000 simulated
+  cycles, but it is a correctness smoke under the conservative serializing
+  policy, not a performance benchmark.  Full issue/ROB/cache/TLB latency has
+  not been measured.
 
-## Remaining/blocking work
+## Remaining work and limits
 
-- **Virtual memory and ordering.**  `ZttMemEngine` has an optional
-  `TlbRequestIO` and a translation state machine; a test maps a virtual address
-  through a stub TLB to a physical `TLRAM` address.  MemBlock allocates a
-  dedicated Ztt DTLB requestor when `HasZtt` is set and no longer reuses the
-  stream-prefetch port; the load TLB, PTW filter and getGpa/PMP requestor
-  offsets were widened.  The dedicated path is covered by full `XSTop`
-  elaboration with Ztt enabled and disabled, but not by a functional full-core
-  memory run.  The engine and ExeUnit now propagate TLB page/guest-page/access
-  faults and TL denied/corrupt responses.  The XSAI PMPChecker failure outputs
-  are wired into `ZttMemEngine` and its engine-level failure path is tested.
-  Ztt misaligned/page/guest-page/access exceptions are declared by `ZttCfg` and
-  enter `ExceptionGen` through a dedicated Ztt writeback group; a functional
-  issue/ROB run, explicit replay semantics and a full-core PMP test are still
-  missing.
-- **mstatus.MS enable semantics.**  AME_spike raises an illegal instruction
-  when Ztt instructions execute with `mstatus.MS == 0`; the smoke test passes
-  only after enabling `mstatus.MS`.  The XSAI decode stage now rejects Ztt when
-  the CSR-provided `msIsOff` condition is true, and this is tested.  Updating
-  `mstatus.MS` to the clean/dirty states on Ztt state changes is still not
-  modeled.
-- **Functional pipeline execution.**  There is no functional issue-queue/ROB
-  test harness: tests exercise decode, ZttFU, ExeUnit, Backend elaboration and
-  the memory path separately.  Ztt exceptions route through ExceptionGen's Ztt
-  writeback group and the decode-level ordering flags are tested, but the
-  remaining integration still needs the Ztt FU to be driven by the real
-  issue/writeback/ROB path.
-- **Full-core run.**  `XSCore`/`XSTile` still cannot be elaborated standalone,
-  but the closed `XSTop` SoC now elaborates with `ZttConfig` in
-  `ZttTopElabTest`.  That is elaboration only, not a functional full-core run.
-  A standalone AME_spike simulator and a local base adapter for the XSAI
-  `ref_state_t`/`difftest_init_v2` v2 ABI are built (see
-  `docs/ztt/amespike-v2-adapter.md`); the ABI round-trip test passes.  The full
-  Ztt SoC was lowered to 2248 SystemVerilog files and 7442 Verilator C++ files;
-  with `--flatten --no-assert` the generated C++ is about 1.6 GB, but compilation
-  reached only 64 object files before being terminated by the environment (the
-  local build also lacks sqlite3 headers, so ChiselDB was disabled).  Therefore
-  `build/emu`, boot/load, and actual Spike-vs-RTL Difftest execution are still
-  missing.  The optional `ref_ame_replay_state_*` interface now saves/restores
-  the full Ztt state unit, but an actual XSAI replay run and Sdtrig execution
-  are still missing; the v2 adapter preserves trigger CSR state in a shadow for
-  ABI sync.
+- **Full-core workload coverage.**  The current full-core run uses one core and
+  a short ELF that executes `ame.acquire`, `msettyp`, `ame.release` and a
+  `tohost` store.  It does not yet run all 138 encodings, a kernel, OpenBLAS,
+  llama.cpp or a multi-core workload.
+- **DTLB/PMP/exception end-to-end coverage.**  The dedicated Ztt DTLB
+  requestor, PMP requestor, TL denied/corrupt handling and Ztt exception vector
+  are implemented and covered at module/engine/ExeUnit/elaboration level.  A
+  full-core memory/PMP/fault workload is still missing.
+- **Reference state completeness.**  AME_spike's Ztt M/Acc register file,
+  datatype and ownership state are not part of the 1400-byte standard
+  `ref_state_t`.  The optional `ref_ame_replay_state_*` interface saves and
+  restores the complete Ztt state unit (`sizeof(ztt_unit_t) = 3232`), but it has
+  not been exercised in a real XSAI full-core replay flow.
+- **Sdtrig.**  AME_spike does not execute Sdtrig triggers.  The v2 adapter
+  preserves `tselect`/`tdata1`/`tinfo` in a shadow for ABI round-trip only.
+- **Exit and exception behavior.**  The smoke test ends at the `-C` cycle limit;
+  the existing `tohost` host-exit semantics and a full-core exception-path
+  scenario are still unverified.
+- **Replay and ordering.**  The current design serializes Ztt dispatch and
+  avoids speculative Ztt-state rollback.  Explicit replay sequences and the
+  throughput cost of this policy are not yet measured in a full workload.
 - **Final performance.**  Full issue/ROB/cache/TLB latency has not been
   measured; current numbers are FU/ExeUnit/TL-path estimates.
 - **Verification memory.**  `ZttLocalMem` remains a verification-only scratch

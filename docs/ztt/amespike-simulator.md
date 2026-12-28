@@ -23,6 +23,8 @@ The build required two externally supplied pieces:
   files included by the Ztt math bridges were fetched, under
   `AME_spike/core-math`.  The rest of the core-math submodule is not needed to
   build the simulator.
+- A C++ compiler with `__bf16` support.  The remote build used conda GCC 13.4;
+  GCC 12 rejects `__bf16`, and Clang 13/18 are not usable for this build.
 
 Build and checks:
 
@@ -47,7 +49,7 @@ unit-test binaries, including `ztt_encoding`, `ztt_decode`, `ztt_semantics`,
 `amespike-smoke.S` and `amespike-smoke.ld` in this directory assemble a
 minimal RV64 ELF that:
 
-1. writes `mstatus.MS` (bits 25:24) to enable the Ztt/AME state;
+1. writes `mstatus.MS` (bits 26:25) to enable the Ztt/AME state;
 2. executes `ame.acquire`, `msettyp` (int32) and `ame.release`;
 3. exits through the Spike HTIF `tohost` symbol.
 
@@ -67,12 +69,19 @@ decodes and executes the v0.6 Ztt instructions for this sequence.
 
 When `mstatus.MS` is not enabled, AME_spike raises `trap_illegal_instruction`
 on `ame.acquire`.  The smoke program passes only after setting `mstatus.MS`.
-The XSAI decode stage now rejects Ztt instructions through the CSR-provided
-`msIsOff` signal (tested in `ZttDecodeAllTest`).  A conservative dirty path for
-`mstatus.MS` is also enabled: the ROB `dirtyMs` field exists under `HasZtt`, and
-`MstatusModule` marks `mstatus.MS` Dirty when a `FuType.ztt` instruction
-commits.  `ZttMstatusDirtyTest` checks the Initial-to-Dirty transition at the
-`MstatusModule` level; the full ROB commit path has still only been elaborated.
+The XSAI decode stage rejects Ztt instructions through the CSR-provided
+`msIsOff` signal (tested in `ZttDecodeAllTest`).
+
+The XSAI MS path now distinguishes state-changing from read-only Ztt
+instructions.  `ZttStateDirty` uses the Ztt decode masks to mark only
+state-modifying operations as `dirtyMs`; operations such as `ame.acquire`,
+`ame.release`, `agettyp`, `mgettyp`, `mss.1r` and `mmove*.x.m` do not dirty
+state.  The Ztt issue unit's `msInit` pulse is captured by `ZttFU`, carried
+through `ExeUnit`/ROB commit data, and applied by the CSR module to set
+`mstatus.MS` (and `vsstatus.MS` in virtual mode) back to Initial on a new
+acquisition or owner release.  `ZttStateDirtyTest` and
+`ZttMstatusDirtyTest` check the classification and the module transition, and
+the full-core smoke Difftest validates the combined Rename/ROB/CSR path.
 
 ## XSAI DiffTest v2 适配
 
@@ -80,10 +89,13 @@ commits.  `ZttMstatusDirtyTest` checks the Initial-to-Dirty transition at the
 GPR/FPR/VRF/PC/CSR/FCSR 等状态的 ABI 往返测试；详细内容、补丁和构建命令见
 [amespike-v2-adapter.md](amespike-v2-adapter.md)。
 
-当前仍未完成的是全核仿真构建与启动、负载加载、`difftest_exec` 的真实启动
-路径验证，以及真实 XSAI replay 流程中的可选 AME replay 状态接口验证；
-`ame.acquire`/`csrr ameown` 以及 replay state 恢复的 `difftest_exec` 检查已通过适配层 ABI 测试。AME_spike 不支持
-Sdtrig 执行；v2 适配层通过影子状态保存/恢复 trigger CSR，但触发执行行为
-仍未实现。旧的
-`diff_context_t` ABI 仍保留用于兼容；在完成上述验证前，不能将其描述为
-已通过全核 DiffTest。
+完整 XSAI Verilator 仿真器已经构建完成，并在 1 核 `ztt-smoke.elf` 上完成了
+Spike-vs-RTL Difftest：最终统计为 620 条提交指令、5000 周期、退出码 0，
+无状态不匹配。详细构建、运行和限制见 [full-core-sim.md](full-core-sim.md)。
+
+当前仍未完成的是完整 138 条指令/内核/OpenBLAS/llama.cpp 负载、多核启动、
+全核 PMP/TLB/异常负载和 `tohost` 主机退出；`ame.acquire`/`csrr ameown`
+以及 replay state 恢复的 `difftest_exec` 检查已通过适配层 ABI 测试，但真实
+XSAI 全核 replay 流程尚未触发。AME_spike 不支持 Sdtrig 执行；v2 适配层通过
+影子状态保存/恢复 trigger CSR，但触发执行行为仍未实现。旧的
+`diff_context_t` ABI 仍保留用于兼容。

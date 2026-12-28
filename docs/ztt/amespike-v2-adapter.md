@@ -1,6 +1,6 @@
 # AME_spike 的 XSAI `ref_state_t` / `difftest_init_v2` 适配
 
-日期：2026-12-27
+日期：2026-12-28
 
 ## 状态
 
@@ -17,7 +17,9 @@
 - `docs/ztt/software/ame-spike-v2-abi-test.cpp`
 
 上游 `OpenXiangShan/AME_spike` 当前仍没有现成的 v2 适配分支；这里的实现是
-本地适配。
+本地适配。2026-12-28，该适配库已经与 XSAI 全核 Verilator 仿真器一起完成
+了 1 核 `ztt-smoke.elf` 的 Spike-vs-RTL Difftest；结果见
+[full-core-sim.md](full-core-sim.md)。
 
 ## XSAI 侧 `ref_state_t` 布局
 
@@ -58,11 +60,18 @@
 - `difftest_regcpy(void*, bool, bool)` 根据初始化模式在 v2 和旧 ABI
   之间选择。
 - v2 映射复用 AME_spike 已有的 `get_regs`/`set_regs` 实现，不复制寄存器
-  读写逻辑。v2 写入时会先应用 `mstatus`/`sstatus`/`vsstatus`，避免
-  FP/vector CSR 写入触发 Spike 的 `FS`/`VS` dirty 断言。
+  读写逻辑。Spike 在 `FS`/`VS` 关闭时拒绝写入 FP/vector 状态的 dirty 位，
+  因此 `set_regs_v2` 在加载期间临时打开 `mstatus`/`sstatus`/`vsstatus`
+  的 `FS`/`VS`，加载完成后按 `vsstatus`、`sstatus`、`mstatus` 的顺序恢复
+  DUT 原始状态（`mstatus` 最后写回）。这样既避免 dirty 断言，也不会把
+  ABI 同步前的 `mstatus.MS=Initial` 和 `FS`/`VS` 关闭状态改写掉。
 - 同时修复了编译中暴露的旧适配器细节：`vsscratch` 通过 CSR map 读取，
   `fflags`/`frm`/`vxsat` 使用 `write` 方法；并从 ISA 字符串中去掉了
   AME_spike 解析器不支持的 `sdtrig` 扩展名。
+- 修复了 `htif_t` 的向量构造路径。该路径会在 XSAI 自身完成 `getopt`
+  解析后再次调用 `getopt_long`，受全局解析状态影响会在空字符串处失败；
+  适配器直接使用构造参数 `targs`，避开第二次解析。补丁包含
+  `fesvr/htif.cc`。
 
 ## 构建与 ABI 测试
 
@@ -73,16 +82,22 @@ cd "$AME_SPIKE"
 make -C difftest CPU=XIANGSHAN CXX=g++ CC=gcc -j8
 ```
 
-本环境没有 clang++，因此使用 g++ 构建；产物为
+编译 AME_spike 需要支持 `__bf16` 的编译器。本次构建使用 conda GCC 13.4
+（主机 GCC 12 会报 `unknown type name '__bf16'`；Clang 13 不支持该类型，
+Clang 18 在该代码路径上触发 backend fatal error）。同时需要 Boost 头文件和
+库；本次把 Boost 前缀放在 `$HOME/tools/boost-prefix`，并通过
+`CPLUS_INCLUDE_PATH` 提供头文件。产物为
 `difftest/build/riscv64-spike-so`。
 
 ABI 测试使用 XSAI 生成的 `refproxy.h`/`difftest-state.h` 布局加载该
 共享库，执行 `difftest_init_v2(1400)`，检查 GPR/FPR/VRF/PC/CSR/FCSR/向量 CSR/
 trigger 状态往返，并在导出可选 AME replay 状态接口时做一次保存/恢复往返；
 随后通过 `difftest_memcpy`/`difftest_exec` 执行 `ame.acquire` 和
-`csrr x3, ameown`，检查 PC 推进、`x3=1` 和 Ztt 状态变化；再执行
-`ame.release` 并读取 `ameown=0`，然后恢复保存的 replay state，确认
-`ameown` 恢复为 1：
+`csrr x3, ameown`，检查 PC 推进、`x3=1` 和 Ztt 状态变化；该执行状态的
+`mstatus`/`sstatus` 中 `FS`/`VS` 初始为关闭，用于验证 `set_regs_v2` 的
+临时打开与恢复逻辑，并检查执行后 `FS`/`VS` 仍为关闭、`MS=Initial` 且
+`ame.acquire` 不会把 MS 置为 Dirty。随后执行 `ame.release` 并读取
+`ameown=0`，然后恢复保存的 replay state，确认 `ameown` 恢复为 1：
 
 ```bash
 cd "$XSAI"
@@ -109,9 +124,10 @@ v2 ABI round-trip errors=0
 测试会检查输出中 `mstatus`/`sstatus` 被 Spike 归一化的固定位只比较
 `FS`/`VS` 位。适配层为 `tselect`/`tdata1`/`tinfo` 保存 v2 影子状态，
 因此三者现在均完成严格往返检查；但 AME_spike 仍不执行 Sdtrig 触发行为。
-`set_regs_v2` 在调用 `set_regs` 后重新写回完整 `mstatus`，因为 Spike 的
-`sstatus` 写入会清除 `mstatus.MS`；否则 v2 ABI 加载的 MS=Initial 会在首次
-Ztt 指令时被视为非法。
+`set_regs_v2` 在加载 FP/vector 状态前临时打开 `FS`/`VS`，加载后恢复
+DUT 原本的 `vsstatus`/`sstatus`/`mstatus`；否则 Spike 的 `sstatus` 写入会
+清除 `mstatus.MS`，或者 dirty 断言会拒绝 FP/vector CSR 写入。恢复完成后
+`MS=Initial` 在首次 Ztt 指令时仍可见。
 `tselect`、GPR/FPR/VRF、PC、`mepc`、`mcause`、`fcsr`、向量 CSR 和 trigger
 状态均完成往返。
 
@@ -131,13 +147,18 @@ ABI 测试验证了符号存在和保存/恢复往返，但尚未在真实 XSAI 
 
 ## 仍未完成
 
-- 尚未完成 XSAI 全核仿真器的构建、启动、负载加载和 Spike-vs-RTL
-  Difftest 运行；
-- AME_spike 不支持 Sdtrig 执行；v2 适配层现在保存/恢复
-  `tselect`/`tdata1`/`tinfo` 影子状态用于 ABI 同步，但调试触发行为本身
+- AME_spike 的 Ztt M/Acc 内部寄存器、datatype、ownership 等完整 Ztt
+  state 仍不在 1400 字节标准 `ref_state_t` 中；可选 replay 状态接口已经
+  实现并通过 ABI 测试，但尚未在真实 XSAI 全核 replay 流程中触发；
+- AME_spike 不支持 Sdtrig 执行；v2 适配层保存/恢复
+  `tselect`/`tdata1`/`tinfo` 影子状态仅用于 ABI 同步，调试触发行为本身
   仍未实现；
-- 本次验证了 `init_v2`、`regcpy`、可选 replay 状态 ABI，以及单条 Ztt
-  `ame.acquire` 的 `difftest_memcpy`/`difftest_exec` 执行；尚未在真实 XSAI
-  启动流程中验证多核启动、内存加载和异常交互。
+- 本次全核 Difftest 只运行了单核 `ame.acquire`/`msettyp`/`ame.release`
+  冒烟 ELF，尚未覆盖完整 138 条指令、内核或 OpenBLAS/llama.cpp 负载、
+  多核启动、全核 PMP/TLB/异常负载，以及 `tohost` 主机退出；
+- ABI 测试覆盖了 `init_v2`、`regcpy`、单条 Ztt `difftest_exec` 和 replay
+  状态保存/恢复，但还没有在真实 XSAI 全核 replay 流程中验证异常交互和
+  多次 replay。
 
-在这些项目完成前，不能将本适配层描述为“已完成 XSAI 全核 DiffTest”。
+因此当前可以记录“1 核完整 XSAI 全核 Difftest 冒烟通过”，但不能据此
+声明所有 Ztt 内部状态、异常和负载场景都已完成全核验证。

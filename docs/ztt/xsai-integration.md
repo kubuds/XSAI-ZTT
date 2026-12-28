@@ -102,13 +102,15 @@ The full `Backend` can be elaborated in isolation, but `XSCore`, `XSTile` and
   path is covered by `ZttPmpCheckerTest`, and `ZttPmpEngineTest` drives the
   engine's PMP-failure input from that real checker; `ZttPmpCsrTest` programs
   and checks the PMP CSRs, and `ZttPmpEngineTest` now programs the CSRs and
-  reaches the engine access-fault path.  A full-core PMP test, explicit replay
-  semantics and a functional issue/ROB run remain open.
+  reaches the engine access-fault path.  The 1-core full-core smoke Difftest
+  now exercises the real issue queue/ROB commit path; a full-core PMP/TLB/fault
+  workload, explicit replay sequences and full instruction coverage remain open.
   `ZttLocalMem` remains only for the verification-only local-memory tests.
 - Ztt decode, `ZttFU`, BJU3/ExeUnit, `Backend` and `MemBlock` are integrated.
-  Functional issue-queue/ROB execution and a closed full-core SoC run are still
-  missing; Ztt exceptions are routed into `ExceptionGen` via a dedicated
-  writeback group, covered by `ZttRobExceptionTest`.
+  A 1-core full-core SoC Verilator build and `ztt-smoke.elf` Difftest run are
+  completed; broader full-core workloads are still missing.  Ztt exceptions are
+  routed into `ExceptionGen` via a dedicated writeback group, covered by
+  `ZttRobExceptionTest`.
 
 ## Structural constraint
 

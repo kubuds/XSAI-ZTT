@@ -1,6 +1,6 @@
 # XSAI Difftest 参考模型与 Ztt v0.6 适配现状
 
-日期：2026-12-27
+日期：2026-12-28
 
 本文件记录 XSAI `ref_state_t` / `difftest_init_v2` 参考模型适配的当前状态。
 详细实现和 ABI 测试见 [amespike-v2-adapter.md](amespike-v2-adapter.md)。
@@ -31,17 +31,30 @@
   `ref_state_t`；
 - `ZttDifftestConfig` 打开 `EnableDifftest`，`ZttDifftestTopElabTest`
   验证带 Difftest 的完整 `XSTop` elaboration；
-- ABI 往返测试返回 `v2 ABI round-trip errors=0`。
+- ABI 往返测试返回 `v2 ABI round-trip errors=0`；
+- `set_regs_v2` 在加载 FP/vector 状态时临时打开 `FS`/`VS`，并在加载后恢复
+  DUT 原始 `vsstatus`/`sstatus`/`mstatus`，因此可以在 `FS`/`VS` 关闭的
+  DUT 状态上同步初始状态；
+- `htif_t` 向量构造路径改为直接使用 `targs`，避免第二次 `getopt_long`
+  解析；
+- 2026-12-28，XSAI 全核 Verilator 仿真器完成构建；AME_spike 作为参考库
+  完成了 1 核 `ame.acquire`/`msettyp`/`ame.release` 冒烟 ELF 的
+  Spike-vs-RTL Difftest（620 条提交指令、5000 周期、退出码 0，无状态不匹配）。
 
 补丁和测试位于 `docs/ztt/software/amespike-v2.patch` 与
 `docs/ztt/software/ame-spike-v2-abi-test.cpp`。
 
 ## 仍需完成
 
-- XSAI 全核仿真器构建、启动、负载加载和实际 Spike-vs-RTL Difftest 运行；
-- 可选 `ref_ame_replay_state_*` 已实现完整 Ztt state 快照，但尚未在真实 XSAI replay 流程中验证；
-- AME_spike 不支持 Sdtrig 执行；v2 适配层用影子状态保存/恢复 trigger CSR，但触发执行行为仍未实现；
-- 真实启动流程中的 `difftest_exec`、内存加载和异常交互验证。
+- 全核 Difftest 当前只覆盖单核 `ame.acquire`/`msettyp`/`ame.release` 冒烟
+  ELF；完整 138 条指令、内核/大负载、多核启动、PMP/TLB/异常负载和
+  `tohost` 主机退出尚未验证；
+- AME_spike 的 Ztt M/Acc 内部状态不在 1400 字节标准 `ref_state_t` 中；
+  可选 `ref_ame_replay_state_*` 已实现完整 Ztt state 快照并通过 ABI 测试，
+  但尚未在真实 XSAI replay 流程中验证；
+- AME_spike 不支持 Sdtrig 执行；v2 适配层用影子状态保存/恢复 trigger CSR，
+  但触发执行行为仍未实现；
+- 真实全核启动流程中的异常交互、多次 replay 和 replay 后继续执行尚未验证。
 
-因此当前状态是“基础 v2 ABI 适配已实现并通过 ABI 单元测试”，而不是
-“XSAI 全核 DiffTest 已完成”。
+因此当前状态是“基础 v2 ABI 适配、真实 1 核全核冒烟 Difftest 已通过”，
+但不是“所有 Ztt 内部状态和异常场景的全核 DiffTest 均已完成”。
