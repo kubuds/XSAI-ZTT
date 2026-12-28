@@ -121,11 +121,14 @@ of the full `XSTop` SoC for both Ztt and no-Ztt configurations.  The engine
 reports TLB page/access faults and TL denied/corrupt responses; `ZttMem` aborts
 and `ZttFU` sets the corresponding load/store exception.  The XSAI PMPChecker
 failure response is wired into the engine; end-to-end PMP/PMA verification,
-explicit replay and full functional ROB semantics are not handled yet, and no
-full-core functional memory test has been run.  Ordering is conservatively
-enforced by decode-level `waitForward`/`blockBackward` serialization.  The
-default `ZttMemEngine()` still uses the physical address directly, so existing
-path tests remain unchanged.
+explicit replay and full functional ROB semantics are not handled yet.  The
+first full-core functional int32 memory tests are now recorded in
+`docs/ztt/full-core-memory-validation.md`; they confirm the path works, but
+also show that the uncached TL store is not coherent with scalar L1D
+(`cbo.inval` is needed) and that typed memory is still int32-only.  Ordering is
+conservatively enforced by decode-level `waitForward`/`blockBackward`
+serialization.  The default `ZttMemEngine()` still uses the physical address
+directly, so existing path tests remain unchanged.
 
 
 The stub-TLB translation path measures 7 cycles for a 4-byte write and 7

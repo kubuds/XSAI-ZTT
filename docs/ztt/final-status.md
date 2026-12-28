@@ -62,6 +62,12 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   run was at `pc = 0x80000030` with `instrCnt = 620`, `cycleCnt = 5000`, and
   host time 51.1 s.  This exercises the real issue queue, writeback and ROB
   commit path, including the MS Dirty/Initial transition.
+- Full-core int32 Ztt memory/GEMM follow-up: `ztt-mem-load-i32.elf`,
+  `ztt-mem-roundtrip-i32.elf`, `ztt-mem-store-i32-cbo.elf` and the
+  one-iteration `ztt-gemm-i32-one.elf` pass with Difftest on the real
+  issue/ROB path.  The CBO test needs `cbo.inval` because the current uncached
+  Ztt store path is not coherent with scalar L1D; the no-CBO control and all
+  results are in `docs/ztt/full-core-memory-validation.md`.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
@@ -108,14 +114,28 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
 
 ## Remaining work and limits
 
-- **Full-core workload coverage.**  The current full-core run uses one core and
-  a short ELF that executes `ame.acquire`, `msettyp`, `ame.release` and a
-  `tohost` store.  It does not yet run all 138 encodings, a kernel, OpenBLAS,
+- **Full-core workload coverage.**  The full-core runs now cover the
+  acquire/msettyp/release smoke, int32 Ztt load/store and one int32 4x4 GEMM.
+  They do not yet run all 138 encodings, FP32 GEMM, a kernel, OpenBLAS,
   llama.cpp or a multi-core workload.
 - **DTLB/PMP/exception end-to-end coverage.**  The dedicated Ztt DTLB
   requestor, PMP requestor, TL denied/corrupt handling and Ztt exception vector
-  are implemented and covered at module/engine/ExeUnit/elaboration level.  A
-  full-core memory/PMP/fault workload is still missing.
+  are implemented and covered at module/engine/ExeUnit/elaboration level.
+  Basic full-core int32 Ztt load/store now exercises the dedicated DTLB and TL
+  path; a full-core PMP/fault workload is still missing.
+- **Ztt memory coherence with L1D.**  The current uncached TL path can store
+  data that a Ztt load sees while a warmed scalar L1D line still returns the old
+  value; the new tests use `cbo.inval` after a scalar preload.  Moving the
+  engine onto the L1D/LSU coherent path is still open.
+- **FP32 typed memory and arithmetic.**  `ZttMem` accepts only int32 typed
+  memory and the XSAI ZttExec 2D/most 1D paths tested so far are int32.  FP32
+  sgemm and the QEMU AME OpenBLAS/llama results therefore do not yet run as
+  XSAI full-core workloads.
+- **Full-core build and simulation speed.**  An `-O2`-compiled generated
+  `VSimTop_MEFreeList__0.cpp` falsely asserts on high-register writes; the
+  emulator used for these runs compiles that one object at `-O1`
+  (`ztt-high-read.S` is the control).  At about 100 cycles/s, the 16-iteration
+  int32 GEMM is validated on AME_spike but not yet on full-core.
 - **Reference state completeness.**  AME_spike's Ztt M/Acc register file,
   datatype and ownership state are not part of the 1400-byte standard
   `ref_state_t`.  The optional `ref_ame_replay_state_*` interface saves and

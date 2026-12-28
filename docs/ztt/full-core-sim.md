@@ -143,8 +143,9 @@ Core 0: Host time spent: 51,147ms
 
 ## 6. 当前仍未覆盖的范围
 
-- 本次只运行了一个核心上的冒烟 ELF，尚未运行完整的 138 条 Ztt 指令
-  负载、多核启动、内核或 OpenBLAS/llama.cpp 等大负载；
+- 最初的冒烟运行只覆盖一个核心上的短 ELF；后续新增的 int32 内存/GEMM
+  验证见第 7 节，仍未运行完整的 138 条 Ztt 指令负载、FP32 GEMM、多核
+  启动、内核或 OpenBLAS/llama.cpp 等大负载；
 - 全核 PMP/PMA、TLB 异常和访存异常路径仍主要依靠模块级测试，尚未
   在本次全核冒烟中逐项覆盖；
 - AME_spike 的 Ztt M/Acc 内部寄存器状态不在标准 `ref_state_t` 中；
@@ -154,3 +155,27 @@ Core 0: Host time spent: 51,147ms
   通过影子状态保持 ABI 往返；
 - 本次通过 `-C` 周期上限结束，`tohost` 的主机退出语义尚未验证；
 - 串行化 Ztt 派发策略下的全核吞吐和性能尚未测量。
+
+## 7. 后续验证更新（2026-12-28）
+
+在原冒烟基础上，后续补充了 int32 Ztt 访存和 int32 4x4 GEMM 全核用例；
+完整结果、复现用例与资源需求记录在
+[full-core-memory-validation.md](full-core-memory-validation.md)。要点：
+
+- `ztt-mem-load-i32.elf`、`ztt-mem-roundtrip-i32.elf`、带 `cbo.inval`
+  的 `ztt-mem-store-i32-cbo.elf` 和单轮 `ztt-gemm-i32-one.elf` 均在
+  Difftest 下通过；单轮 GEMM 使用 `-C 12000`，约 109 s host time。
+- Ztt store 能被 Ztt load 路径看到，但预热过的标量 L1D 行会保留旧值；
+  `ztt-mem-store-i32-scalar.S` 是未做 cache maintenance 的失败控制用例。
+  当前 Ztt 内存路径仍是 `uncache_xbar` 的非缓存 L2 路径，尚未与标量
+  L1D 保持一致。
+- 当前 `ZttMem` 类型化访存只支持 int32，XSAI 的 2D/多数 1D Ztt 算术也
+  只在 int32 路径上验证；FP32 sgemm/OpenBLAS/llama 不能直接作为 XSAI
+  全核用例运行。软件报告中 QEMU AME 的 FP32 结果不等同于 RTL 全核结果。
+- 构建方面，`VSimTop_MEFreeList__0.cpp` 以 `-O2` 编译时会在高位寄存器
+  写回时误报 `intFreeList` 断言；当前 `build/emu` 将该生成对象以 `-O1`
+  编译，`ztt-high-read.S` 是该问题的控制用例。该问题需要固化为构建变通
+  或简化/重构生成代码，详见新文档。
+- 当前单核全核仿真约 100 cycles/s；16 轮 int32 GEMM 已在 AME_spike 上
+  通过，但全核侧只运行了单轮版本。运行更大负载需要 FPGA/更快的周期级
+  仿真或 Ztt 快速功能参考模型。
