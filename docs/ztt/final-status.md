@@ -64,8 +64,8 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   commit path, including the MS Dirty/Initial transition.
 - Full-core int32 Ztt memory/GEMM follow-up: `ztt-mem-load-i32.elf`,
   `ztt-mem-roundtrip-i32.elf`, `ztt-mem-store-i32-cbo.elf` and the
-  one-iteration `ztt-gemm-i32-one.elf` pass with Difftest on the real
-  issue/ROB path.  The CBO test needs `cbo.inval` because the current uncached
+  one/four-iteration `ztt-gemm-i32-{one,four}.elf` pass with Difftest on the
+  real issue/ROB path.  The CBO test needs `cbo.inval` because the current uncached
   Ztt store path is not coherent with scalar L1D; the no-CBO control and all
   results are in `docs/ztt/full-core-memory-validation.md`.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
@@ -115,9 +115,9 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
 ## Remaining work and limits
 
 - **Full-core workload coverage.**  The full-core runs now cover the
-  acquire/msettyp/release smoke, int32 Ztt load/store and one int32 4x4 GEMM.
-  They do not yet run all 138 encodings, FP32 GEMM, a kernel, OpenBLAS,
-  llama.cpp or a multi-core workload.
+  acquire/msettyp/release smoke, int32 Ztt load/store and one- and
+  four-iteration int32 4x4 GEMMs.  They do not yet run all 138 encodings, FP32
+  GEMM, a kernel, OpenBLAS, llama.cpp or a multi-core workload.
 - **DTLB/PMP/exception end-to-end coverage.**  The dedicated Ztt DTLB
   requestor, PMP requestor, TL denied/corrupt handling and Ztt exception vector
   are implemented and covered at module/engine/ExeUnit/elaboration level.
