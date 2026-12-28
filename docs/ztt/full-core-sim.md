@@ -158,14 +158,19 @@ Core 0: Host time spent: 51,147ms
 
 ## 7. 后续验证更新（2026-12-28）
 
-在原冒烟基础上，后续补充了 int32 Ztt 访存和 int32 4x4 GEMM 全核用例；
-完整结果、复现用例与资源需求记录在
-[full-core-memory-validation.md](full-core-memory-validation.md)。要点：
+在原冒烟基础上，后续补充了 int32 Ztt 访存、int32 4x4 GEMM 全核用例，以及
+整数 1D 指令扫频和 move 字段测试；完整结果、复现用例与资源需求记录在
+[full-core-memory-validation.md](full-core-memory-validation.md) 和
+[full-core-instruction-sweep.md](full-core-instruction-sweep.md)。要点：
 
 - `ztt-mem-load-i32.elf`、`ztt-mem-roundtrip-i32.elf`、带 `cbo.inval`
   的 `ztt-mem-store-i32-cbo.elf`、单轮 `ztt-gemm-i32-one.elf` 和 4 轮
   `ztt-gemm-i32-four.elf` 均在 Difftest 下通过；单轮/4 轮 GEMM 分别使用
   `-C 12000`/`-C 40000`，约 109 s/391 s host time。
+- 新增 51 条整数 1D 算术/位运算/比较指令扫频和 8 条 debug move 字段测试，
+  均在重建后的全核模型中通过；扫频配置 checksum
+  `0xa81260ae258b6883`。该批用例发现了 `mmove*.m.x`/`mmove*.x.m` 的源字段
+  顺序错误并已修复，细节见 [full-core-instruction-sweep.md](full-core-instruction-sweep.md)。
 - Ztt store 能被 Ztt load 路径看到，但预热过的标量 L1D 行会保留旧值；
   `ztt-mem-store-i32-scalar.S` 是未做 cache maintenance 的失败控制用例。
   当前 Ztt 内存路径仍是 `uncache_xbar` 的非缓存 L2 路径，尚未与标量

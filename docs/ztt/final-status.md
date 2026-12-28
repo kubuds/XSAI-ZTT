@@ -68,6 +68,15 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   real issue/ROB path.  The CBO test needs `cbo.inval` because the current uncached
   Ztt store path is not coherent with scalar L1D; the no-CBO control and all
   results are in `docs/ztt/full-core-memory-validation.md`.
+- Full-core integer instruction sweep and debug-move field fix:
+  `ztt-sweep-int1d.elf` covers 51 integer 1D arithmetic/bitwise/compare
+  encodings with an AME_spike-derived checksum, and `ztt-move-fields.elf`
+  covers all eight `mmove{8,16,32,64}.{m.x,x.m}` encodings.  Both pass
+  Difftest on the rebuilt model.  The sweep exposed and fixed a
+  `mmove*.m.x`/`mmove*.x.m` GPR source-field ordering bug in `DecodeUnit` and
+  `ZttExec`; the new decode/exec tests and the existing int32 memory/GEMM
+  full-core regressions pass.  Details are in
+  `docs/ztt/full-core-instruction-sweep.md`.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
@@ -115,8 +124,9 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
 ## Remaining work and limits
 
 - **Full-core workload coverage.**  The full-core runs now cover the
-  acquire/msettyp/release smoke, int32 Ztt load/store and one- and
-  four-iteration int32 4x4 GEMMs.  They do not yet run all 138 encodings, FP32
+  acquire/msettyp/release smoke, int32 Ztt load/store, one- and
+  four-iteration int32 4x4 GEMMs, the 51-case integer 1D instruction sweep and
+  all eight debug-move encodings.  They do not yet run all 138 encodings, FP32
   GEMM, a kernel, OpenBLAS, llama.cpp or a multi-core workload.
 - **DTLB/PMP/exception end-to-end coverage.**  The dedicated Ztt DTLB
   requestor, PMP requestor, TL denied/corrupt handling and Ztt exception vector

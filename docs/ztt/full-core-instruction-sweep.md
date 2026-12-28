@@ -1,0 +1,135 @@
+# Ztt 全核整数指令扫频与 move 源字段修复
+
+日期：2026-12-28
+
+本文记录全核 `ZttDifftestConfig` 上第一批成组 Ztt 指令扫频，以及在扫频和
+独立验证中发现的 `mmove*.m.x` / `mmove*.x.m` 源字段顺序错误。旧全核构建
+的冒烟和内存用例没有覆盖 `mmove*.m.x` 的字段语义，直到本批用例才暴露。
+
+## 1. 新增用例
+
+- `docs/ztt/software/ztt-move-fields.S`
+  - 覆盖全部 8 条 debug move：`mmove{8,16,32,64}.{m.x,x.m}`。
+  - 按 v0.6 规范使用 `field[19:15]` 作为数据/M 源、`field[24:20]` 作为
+    GPR position 字段；position 寄存器选用高寄存器 `x20`，同时验证
+    position 的寄存器号不会误当成 M 索引。
+  - 每条 move 写后立即读回并与预期值比较；64 位值
+    `0x0123456789abcdef` 覆盖四种宽度。
+- `docs/ztt/software/ztt-sweep-int1d.S`
+  - 由 `docs/ztt/software/gen_ztt_sweep.py` 生成。
+  - 覆盖 51 条整数 one-dimensional 指令：算术（含 `.ew`/`.ew.x`）、
+    位运算（含 `.ew`/`.ew.x`）和比较/选择。
+  - 初始化 M1=1..16、M2=16..1，每个 case 用 `msettyp M0` 清零，执行指令后
+    通过 `mmove32.x.m` 读取 M0 的 0/5/10/15 lane，混合为 64-bit checksum。
+  - 生成器支持只输出 signature（不比较）的模式；先用 AME_spike
+    `--log-commits` 运行 signature 版本，读取对 `sweep_sig` 的 store，
+    再把期望 checksum 写回最终测试。本版期望 checksum 为
+    `0xa81260ae258b6883`。
+
+`ztt-sweep-int1d.S` 覆盖的指令族：
+
+- 算术：`mabs`（仅 `.ew`）、`mabsdiff`、`madd`、`mhdiff`、`mmax`、`mmean`、
+  `mmin`、`mmul`、`mmulacc`、`mmulaccneg`、`mmuladd`、`mmulneg`、`mmulsub`、
+  `msub`，每个适用 `.ew` 和 `.ew.x`；
+- 位运算：`mand`、`mandnot`、`mor`、`mornot`、`msll`、`msra`、`msrl`、
+  `mxor`，每个 `.ew` 和 `.ew.x`；
+- 比较/选择：`mcmovge.ew`、`mcmovlt.ew`、`mcmpge.ew/.ew.x`、
+  `mcmplt.ew/.ew.x`、`mselge.ew`、`msellt.ew`。
+
+自检的 checksum 不能替代每 lane 的检查：Difftest 仍会逐个比较
+`mmove32.x.m` 写出的 GPR，checksum 作为裸机自我判定和额外的整体约束。
+
+## 2. 发现的 move 源字段问题
+
+Ztt v0.6 规范把 debug move 的源字段放成非标准顺序：
+
+```text
+mmove*.m.x md, rs2, rs1   data = X[rs2] (field[19:15]), position = X[rs1] (field[24:20])
+mmove*.x.m rd, ms2, rs1   M source = field[19:15],        position = X[rs1] (field[24:20])
+```
+
+本实现原来把 GPR 源值按常规 `inst.RS1 -> source0`、`inst.RS2 -> source1`
+送入 Ztt 引擎，同时 `ZttExec` 按“source0 为 position、source1 为 data”的
+内部约定使用；对 `.m.x`，数据/position 因此与规范相反。对 `.x.m`，M 源
+也从错误的 `field[24:20]` 读出，并且 `field[24:20]` 的 GPR 编号被当成
+M 索引参与 range check。
+
+最小复现的结果（旧 RTL）：
+
+```text
+# spike（按规范字段编码）通过；旧 DUT 读回值为 0，而不是 0x12345678
+```
+
+最初生成的全核扫频在 M2 初始化阶段即失败：
+
+```text
+t2 different at pc = 0x0080000060, right = 0, wrong = 1
+ABORT，instrCnt = 226, cycleCnt = 4687
+```
+
+修复分两处：
+
+- `src/main/scala/xiangshan/backend/decode/DecodeUnit.scala`
+  - 对 opcode=0x2b、funct7=0x59..0x60 的 Ztt move，交换 `lsrc(0/1)`：
+    source0 取 `inst.RS2`（规范 position），source1 取 `inst.RS1`
+    （规范数据或 M 源字段）。
+  - funct7 0x59..0x60 只对应这 8 条 move；限定 opcode 防止误伤 Ztt CSR。
+- `ztt/src/main/scala/ztt/ZttExec.scala`
+  - `mmove*.x.m` 的 M 源改为从 `instr[19:15]` 读取，并用该字段做 M 索引
+    range check；不再把 position 的 GPR 编号当成 M 索引。
+  - 对 debug move 未使用的 M 读端口显式置 0，避免用 GPR 字段索引 M 文件。
+
+现有单元/集成用例中直接通过 ZttFU 端口送值、但仍用旧字段选择 M 源的
+`mmove32.x.m` 用例已同步改为 `field[19:15]`；完整源代码补丁包含这些
+修改。
+
+## 3. 回归结果
+
+当前可复现的本地测试：
+
+| 测试 | 结果 |
+|---|---|
+| `ztt.ZttMoveTest` | 4/4 通过；新增 `.x.m` M 源字段/position 非 M 索引断言 |
+| `xiangshan.ZttDecodeAllTest` | 4/4 通过；新增 move 源槽交换断言与 CSR 窗口保持不变 |
+| `xiangshan.ZttGatherIntegrationTest` | 1/1 通过（约 426 s），验证 ZttFU 真实 M 源读取 |
+
+全核 Difftest（使用更新后的 RTL 和当前 `-O1` MEFreeList 构建变通，
+rebuilt `ZttDifftestConfig`/单核模型）：
+
+| 测试 | 结果 |
+|---|---|
+| `build/ztt-move-fields.elf` | `-C 8000`，RC 0，pc `0x800000c0`（`pass_loop`），`instrCnt=2090`，host 80.3 s |
+| `build/ztt-sweep-int1d.elf` | `-C 25000`，RC 0，pc `0x800010cc`（`pass_loop`），`instrCnt=8727`，host 232.1 s |
+| `build/ztt-high-read.elf` | `-C 8000`，RC 0，pc `0x80000038`；验证本次模型的 `-O1` 构建变通 |
+
+即：旧模型在早期未按规范字段编码的扫频上触发 `t2` 不匹配；本批按规范
+字段编码的同一组指令在修复后的模型上完成 checksum 自检并通过 Difftest。
+`ztt-move-fields.elf` 还验证了高 position 寄存器号 `x20` 不会误触发 M
+索引异常。
+
+同一重建模型上的既有全核回归（均 RC 0、无 Difftest mismatch）：
+
+| 测试 | 周期上限 | 结束 PC | host time |
+|---|---:|---|---:|
+| `ztt-smoke.elf` | 5000 | `0x80000030` | 55.9 s |
+| `ztt-mem-load-i32.elf` | 8000 | `0x80000058`（`pass_loop`） | 94.6 s |
+| `ztt-mem-roundtrip-i32.elf` | 8000 | `0x8000005c`（`pass_loop`） | 94.6 s |
+| `ztt-mem-store-i32-cbo.elf` | 8000 | `0x80000060`（`pass_loop`） | 98.2 s |
+| `ztt-gemm-i32-one.elf` | 12000 | `0x800000d8`（`pass_loop`） | 132.6 s |
+| `ztt-gemm-i32-four.elf` | 40000 | `0x800000d8`（`pass_loop`） | 355.6 s |
+
+因此本次 move 字段修复没有回退已有的 int32 内存/GEMM 全核路径。
+
+## 4. 仍未完成
+
+- 本批新增 51 条整数 1D 指令及 8 条 move 的读值自检。其余指令（前缀/
+  归约、2D 其他变体、row/col id、zero、A/M/Acc 间 move、pack/unpack、
+  bcast/shift、zip/gather/scatter、FP32 math/frint/scale、部分内存布局、
+  管理和 CSR 指令等）尚未被本批全核扫频覆盖；其中部分操作只出现在既有
+  的短冒烟/访存/GEMM 用例、单元测试或集成测试中。
+- 尚未加入全核关键异常、边界和状态转换的集中用例（非法/UN/越界索引、
+  未持有所有权、错位访存、CSR 只读、MS 状态转换等）。
+- 当前 XSAI 的 Ztt 算术和 `ZttMem` 仍主要支持 int32，FP32 2D/访存尚未
+  实现；16 轮 FP32/大负载仍受此限制。
+- 全核模型仍需要 `VSimTop_MEFreeList__0.cpp` 的 `-O1` 构建变通；生成
+  表达式/构建规则尚未固化为可复现脚本。
