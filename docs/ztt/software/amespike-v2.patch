@@ -9,6 +9,14 @@
  #else
      #define SDTRIG_ISA_STRING ""
  #endif
+@@ -99,6 +99,7 @@
+     "_smmpm_smnpm_ssnpm" \
+     "_svnapot" \
+     "_zawrs" \
++    "_ztt" \
+ 
+ #define CONFIG_MEMORY_SIZE     (16 * 1024 * 1024 * 1024UL)
+ #define CONFIG_FLASH_BASE      0x10000000UL
 --- a/difftest/difftest.h
 +++ b/difftest/difftest.h
 @@ -9,6 +9,7 @@
@@ -19,6 +27,15 @@
  
  enum { DIFFTEST_TO_DUT, DIFFTEST_TO_REF };
  #define FMT_WORD "0x%016lx"
+@@ -135,7 +136,7 @@
+     custom_rom_device_t(std::vector<char> data) : rom_device_t(data) {}
+     // support full override flash only
+     bool store(reg_t addr, size_t len, const uint8_t* bytes) override {
+-      auto &rom_data = get_data();
++      auto &rom_data = const_cast<std::vector<char>&>(contents());
+       rom_data.assign(bytes, bytes + len);
+       return true;
+     }
 @@ -151,6 +152,11 @@
    void pmp_cfg_cpy(reg_t *dut, bool direction);
    void get_regs(diff_context_t *ctx);
@@ -103,12 +120,10 @@
    }
    if (!on_demand || vstate.vxrm->read() != ctx->vxrm) {
      vstate.vxrm->write_raw(ctx->vxrm);
-@@ -339,6 +353,168 @@
-     state->csrmap[CSR_TINFO]->write(ctx->tinfo);
-   }
+@@ -341,6 +355,168 @@
  #endif // CONFIG_DIFF_SDTRIG
-+}
-+
+ }
+ 
 +void DifftestRef::get_regs_v2(ame_ref_state_v2_t *ctx) {
 +  diff_context_t old{};
 +  get_regs(&old);
@@ -180,16 +195,16 @@
 +void DifftestRef::set_regs_v2(ame_ref_state_v2_t *ctx, bool on_demand) {
 +  diff_context_t old{};
 +  // mstatus/sstatus must enable FS and VS before the FP/vector CSR writes
-+  // below; otherwise Spike's dirty-tracking assertions abort on a valid state.
-+  if (!on_demand || state->mstatus->read() != ctx->csr.mstatus) {
-+    state->mstatus->write(ctx->csr.mstatus);
-+  }
-+  if (!on_demand || state->nonvirtual_sstatus->read() != ctx->csr.sstatus) {
-+    state->nonvirtual_sstatus->write(ctx->csr.sstatus);
-+  }
-+  if (!on_demand || state->vsstatus->read() != ctx->hcsr.vsstatus) {
-+    state->vsstatus->write(ctx->hcsr.vsstatus);
-+  }
++  // below; otherwise Spike's dirty-tracking assertions abort when the DUT has
++  // those extensions disabled (for example before the first mstatus write).
++  // Restore the DUT's actual status values after restoring the state.
++  const reg_t fpvEnable = SSTATUS_FS | SSTATUS_VS;
++  const reg_t tmpMstatus = ctx->csr.mstatus | fpvEnable;
++  const reg_t tmpSstatus = ctx->csr.sstatus | fpvEnable;
++  const reg_t tmpVsstatus = ctx->hcsr.vsstatus | fpvEnable;
++  state->mstatus->write(tmpMstatus);
++  state->nonvirtual_sstatus->write(tmpSstatus);
++  state->vsstatus->write(tmpVsstatus);
 +  for (int i = 0; i < NXPR; i++) {
 +    old.gpr[i] = ctx->xrf[i];
 +  }
@@ -197,8 +212,8 @@
 +    old.fpr[i] = ctx->frf[i];
 +  }
 +  old.priv = ctx->csr.privilegeMode;
-+  old.mstatus = ctx->csr.mstatus;
-+  old.sstatus = ctx->csr.sstatus;
++  old.mstatus = tmpMstatus;
++  old.sstatus = tmpSstatus;
 +  old.mepc = ctx->csr.mepc;
 +  old.sepc = ctx->csr.sepc;
 +  old.mtval = ctx->csr.mtval;
@@ -225,7 +240,7 @@
 +  old.htval = ctx->hcsr.htval;
 +  old.htinst = ctx->hcsr.htinst;
 +  old.hgatp = ctx->hcsr.hgatp;
-+  old.vsstatus = ctx->hcsr.vsstatus;
++  old.vsstatus = tmpVsstatus;
 +  old.vstvec = ctx->hcsr.vstvec;
 +  old.vsepc = ctx->hcsr.vsepc;
 +  old.vscause = ctx->hcsr.vscause;
@@ -252,11 +267,11 @@
 +  trigger_shadow_tinfo = ctx->triggercsr.tinfo;
 +  trigger_shadow_valid = true;
 +  set_regs(&old, on_demand);
-+  // set_regs() writes sstatus after mstatus; Spike's sstatus write clears the
-+  // Ztt mstatus.MS field. Restore the complete mstatus value after that path.
-+  if (!on_demand || state->mstatus->read() != ctx->csr.mstatus) {
-+    state->mstatus->write(ctx->csr.mstatus);
-+  }
++  // Restore the DUT's actual status values after using temporary FS/VS
++  // enables. A sstatus write may clear mstatus.MS, so write mstatus last.
++  state->vsstatus->write(ctx->hcsr.vsstatus);
++  state->nonvirtual_sstatus->write(ctx->csr.sstatus);
++  state->mstatus->write(ctx->csr.mstatus);
 +}
 +
 +size_t DifftestRef::get_ame_replay_state_size() const {
@@ -269,9 +284,20 @@
 +
 +void DifftestRef::restore_ame_replay_state(const void *buf) {
 +  std::memcpy(&p->ZTU, buf, sizeof(ztt_unit_t));
- }
- 
++}
++
  void DifftestRef::memcpy_from_dut(reg_t dest, void* src, size_t n) {
+   while (n) {
+     char *base = sim->addr_to_mem(dest);
+@@ -532,7 +708,7 @@
+     // const bool dtb_discovery
+     false,
+     // const std::vector<std::string>& args
+-    std::vector<std::string>{},
++    std::vector<std::string>{"/home/w/Documents/deepseek-harness/default-workspace/xiangshan-ame/sources/AME_spike/difftest/dummy.elf"},
+     // const debug_module_config_t &dm_config
+     difftest_dm_config,
+     // const char *log_path
 @@ -572,11 +748,19 @@
    }
  }
@@ -410,3 +436,26 @@
 +static_assert(offsetof(ame_ref_state_v2_t, triggercsr) == 1376, "unexpected triggercsr offset");
 +
 +#endif // __AME_REFSTATE_V2_H
+--- a/fesvr/htif.cc
++++ b/fesvr/htif.cc
+@@ -73,15 +73,12 @@
+ 
+ htif_t::htif_t(const std::vector<std::string>& args) : htif_t()
+ {
+-  int argc = args.size() + 1;
+-  std::vector<char*>argv(argc);
+-  argv[0] = (char *) "htif";
+-  for (unsigned int i = 0; i < args.size(); i++) {
+-    argv[i+1] = (char *) args[i].c_str();
+-  }
+-  //Set line size as 16 by default.
++  // Difftest constructs this simulator with a synthetic argument vector, not
++  // a real command line.  Do not re-enter getopt here: an embedding simulator
++  // may leave process-global getopt state that makes the synthetic argument
++  // parse fail.  Treat the supplied entries as target arguments directly.
+   line_size = 16;
+-  parse_arguments(argc, &argv[0]);
++  targs = args;
+   register_devices();
+ }
+ 

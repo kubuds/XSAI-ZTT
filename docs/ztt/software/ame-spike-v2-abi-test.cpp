@@ -96,9 +96,10 @@ int main(int argc, char **argv) {
       ref_state_t run{};
       run.pc = code_addr;
       run.csr.privilegeMode = 3;
-      // Keep FS/VS enabled so set_regs_v2's FP/vector CSR writes are legal.
-      run.csr.mstatus = 0x6600ULL | (1ULL << 25); // mstatus.MS = Initial
-      run.csr.sstatus = 0x6600ULL;
+      // Leave FS/VS disabled: set_regs_v2 must temporarily enable them while
+      // loading FP/vector state, then restore the DUT's actual status bits.
+      run.csr.mstatus = 1ULL << 25; // mstatus.MS = Initial, FS/VS = Off
+      run.csr.sstatus = 0;
       regcpy(&run, true, false);
       std::vector<uint8_t> before(replay_size);
       replay_save_fn(before.data());
@@ -113,6 +114,9 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "Ztt ameown CSR read mismatch: got=%#lx exp=1\n", after.xrf.value[3]);
         errors++;
       }
+      check("MS after ame.acquire", (after.csr.mstatus >> 25) & 3, 1);
+      check("mstatus FS/VS restored", after.csr.mstatus & 0x6600, 0);
+      check("sstatus FS/VS restored", after.csr.sstatus & 0x6600, 0);
       std::vector<uint8_t> after_replay(replay_size);
       replay_save_fn(after_replay.data());
       if (before == after_replay) {
