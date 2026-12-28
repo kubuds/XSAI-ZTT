@@ -210,17 +210,43 @@ rebuilt `ZttDifftestConfig`/单核模型）：
 |---|---|
 | `build/ztt-sweep-fpscale.elf` | `-C 15000`，RC 0，pc `0x80000434`（`pass_loop`），`instrCnt=4893`，host 157.0 s；checksum `0xbc78cf1704018f01` |
 
-## 7. 仍未完成
+## 7. 第五批：FP32 trans/derived（12 条）
 
-- 累计读值自检覆盖 110 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
-  整数指令、11 条 Acc/2D/packed 指令、10 条 FP32 frint/scale 指令）。
-  尚未进入该读值扫频的 28 条为：FP32 trans/derived 12 条、管理指令 6 条、
-  内存指令 10 条；其中部分已在既有短冒烟、访存、GEMM 或单元/集成测试中
-  出现。
+新增 `docs/ztt/software/ztt-sweep-fpmath.S`，由
+`docs/ztt/software/gen_ztt_fpmath_sweep.py` 生成，覆盖：
+
+- 一元 FP32：`mcos.ew`、`mexp2.ew`、`mlog2.ew`、`mrec.ew`、`mrsqrt.ew`、
+  `msin.ew`、`msqrt.ew`、`mtanh.ew` 8 条；
+- log2 派生：`mlog2sub.ew`、`mlog2sub.ew.x`、`msublog2.ew`、
+  `msublog2.ew.x` 4 条。
+
+用例设置：
+
+- M1/M2 设为 FP32；`amestype` CSR 设为 FP32，供 X 形式标量使用；
+  X 形式标量为 `x5=1.0f`，观察 M0 的 0/4/5/15 lane。
+- 输入选用精确可表示的特殊点：trig 用 ±0，`mexp2` 用整数指数 -4..11，
+  `mlog2`/`mrec` 用 2 的幂，`msqrt` 用 1..16 的平方，`mrsqrt` 用 4 的幂；
+  non-X 派生用 M1=2 的幂、M2=1.0，X 派生用 M2=2 的幂。
+- 目的 M0 在每 case 前清为 FP32。checksum 由 AME_spike/CORE-MATH 参考
+  生成。输入均选择 RTL 近似与参考函数应逐位一致的特殊值；任意输入的
+  超越函数近似精度仍由带容差的单元测试覆盖，本扫频不证明一般输入下的
+  逐位一致性。
+
+全核结果（重建模型，`-O1` MEFreeList 变通）：
+
+| 测试 | 结果 |
+|---|---|
+| `build/ztt-sweep-fpmath.elf` | `-C 40000`，RC 0，pc `0x80000594`（`pass_loop`），`instrCnt=16279`，host 463.4 s；checksum `0x0da335032b302680` |
+
+## 8. 仍未完成
+
+- 累计读值自检覆盖 122 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
+  整数指令、11 条 Acc/2D/packed 指令、10 条 FP32 frint/scale 指令、
+  12 条 FP32 trans/derived 指令）。尚未进入该读值扫频的 16 条为：管理
+  指令 6 条、内存指令 10 条；其中部分已在既有短冒烟、访存、GEMM 或
+  单元/集成测试中出现。
   - 管理：`ame.acquire`、`ame.release`、`agettyp`、`asettyp`、`mgettyp`、
     `msettyp`；
-  - FP32：`mcos`/`mexp2`/`mlog2`/`mrec`/`mrsqrt`/`msin`/`msqrt`/`mtanh`
-    以及 `mlog2sub.ew/.ew.x`、`msublog2.ew/.ew.x`；
   - 内存：`{mls,mss}.{rm,1r,cm,st,tst}`。
 - 尚未加入全核关键异常、边界和状态转换的集中用例（非法/UN/越界索引、
   未持有所有权、错位访存、CSR 只读、MS 状态转换等）。
