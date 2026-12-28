@@ -51,6 +51,11 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   (`ame.acquire`, `ame.release`, `agettyp`, `mgettyp`, `mss.1r` and the
   `mmove*.x.m` forms) are classified as not modifying Ztt state, while a
   representative modifying instruction is classified as modifying.
+- `ZttIndexBoundaryIntegrationTest` checks at ZttFU level that M16 and Acc4
+  management accesses raise illegal instruction in the 16-M/4-Acc baseline.
+  The legal M15/Acc3 boundaries and Acc4 out-of-range case are also covered
+  by the full-core exception test; M16 full-core comparison remains blocked by
+  the 32-M reference configuration.
 - Full-core Verilator build: `ZttDifftestConfig`, 1 core,
   `WITH_CHISELDB=0`, 1.4 GiB `SimTop.fir`, 2181 SystemVerilog files, 7827
   Verilator C++ files, and a 143 MiB `build/verilator-compile/emu`.  The final
@@ -191,7 +196,9 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   reference has `kNumMRegisters=32`, while XSAI's baseline has `numM=16`.
   A full-core comparison therefore cannot cover M16-M31 or M-index
   out-of-range; the exception test uses the compatible Acc4 out-of-range and
-  M15/Acc3 legal boundaries.  Complete M-boundary validation needs a matching
+  M15/Acc3 legal boundaries, while `ZttIndexBoundaryIntegrationTest` covers
+  XSAI's M16/Acc4 illegal-index behavior at FU level.  Complete M-boundary
+  validation needs a matching
   reference rebuilt with 16 M registers, or an explicit decision to configure
   XSAI with 32 M registers.  The reference also supports a wider datatype set
   (for example int64), so unsupported-tuple tests use a mixed int32/fp32 tuple

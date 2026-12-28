@@ -64,10 +64,11 @@ mtval different at pc = ..., right = 0x00000000a23e002b, wrong = 0x0000000000000
 - **M 寄存器配置不一致。** 当前全核参考 AME_spike 的
   `kNumMRegisters=32`，而 XSAI 基线 `ZttParams.numM=16`。对照实验确认：
   `msettyp M16` 在参考中合法、在 XSAI 中触发非法指令；因此 M16–M31
-  以及 M 索引越界无法做等价全核对比。当前用例改用双方一致的 Acc4
-  越界，并验证 M15/Acc3 合法边界。若要完整验证 M 边界，最小条件是
-  重建 `kNumMRegisters=16` 的匹配参考，或确认把 XSAI 配置改为 32 个
-  M 寄存器。
+  以及 M 索引越界无法做等价全核对比。当前全核用例改用双方一致的 Acc4
+  越界，并验证 M15/Acc3 合法边界；`ZttIndexBoundaryIntegrationTest`
+  在 ZttFU 级单独覆盖了 XSAI 自己的 M16/Acc4 非法索引行为。若要完整
+  验证 M 边界，最小条件是重建 `kNumMRegisters=16` 的匹配参考，或确认
+  把 XSAI 配置改为 32 个 M 寄存器。
 - **错位 Ztt 访存异常的 mtval 路径缺失。** 参考模型把 Ztt load/store
   的错位地址写入 `mtval`，而 XSAI 的 Ztt FU 异常未把有效地址送入
   CSR 的 `memExceptionVAddr`；对照运行中参考为 `0x800001c1`、DUT 为

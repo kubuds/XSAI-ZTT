@@ -151,8 +151,9 @@ Core 0: Host time spent: 51,147ms
   在本次全核冒烟中逐项覆盖；Ztt 错位访存的 mtval 路径和“持有所有权时
   禁止清 mstatus.MS”的规则仍未接入；
 - 当前全核参考 AME_spike 使用 32 个 M 寄存器，而 XSAI 基线为 16，导致
-  M16-M31 及 M 索引越界无法做等价 Difftest；需要对参考或 XSAI 配置做
-  一次明确对齐；
+  M16-M31 及 M 索引越界无法做等价 Difftest；`ZttIndexBoundaryIntegrationTest`
+  已在 ZttFU 级覆盖 XSAI 的 M16/Acc4 非法索引，但全核等价仍需对参考或
+  XSAI 配置做一次明确对齐；
 - AME_spike 的 Ztt M/Acc 内部寄存器状态不在标准 `ref_state_t` 中；
   可选 `ref_ame_replay_state_*` 接口已实现，但尚未在真实全核 replay
   流程中使用；
