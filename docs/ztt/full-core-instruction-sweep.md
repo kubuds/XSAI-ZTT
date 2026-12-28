@@ -120,13 +120,52 @@ rebuilt `ZttDifftestConfig`/单核模型）：
 
 因此本次 move 字段修复没有回退已有的 int32 内存/GEMM 全核路径。
 
-## 4. 仍未完成
+## 4. 第二批：M 目的寄存器整数指令（30 条）
 
-- 本批新增 51 条整数 1D 指令及 8 条 move 的读值自检。其余指令（前缀/
-  归约、2D 其他变体、row/col id、zero、A/M/Acc 间 move、pack/unpack、
-  bcast/shift、zip/gather/scatter、FP32 math/frint/scale、部分内存布局、
-  管理和 CSR 指令等）尚未被本批全核扫频覆盖；其中部分操作只出现在既有
-  的短冒烟/访存/GEMM 用例、单元测试或集成测试中。
+新增 `docs/ztt/software/ztt-sweep-mperm.S`，由
+`docs/ztt/software/gen_ztt_mperm_sweep.py` 生成，覆盖：
+
+- 前缀/归约 10 条：`mprefix{add,max}.{row,col}`、
+  `mreduce{add,max,min}.{row,col}`；
+- row/column 广播、移位、gather、scatter 10 条；
+- row/column zip/unzip 4 条；
+- `mrowid.ew`、`mcolid.ew`、`mzero.2d.m`、`mmov.m.m`、`mconv.ew`、
+  `mbcast.m.x` 6 条。
+
+用例设置：
+
+- M1=1..16、M2=16..1、M4=257..272、M5=272..257，全部 int32；M1/M2 用于
+  常规源操作数，M4/M5 专用于 zip/unzip，避免破坏 M0..M2 的源数据模式。
+- 每个 case 先用 `msettyp M0, x28` 清 M0；一般指令读 M0，zip/unzip 读
+  M4/M5 的 0/5/10/15 lane 并混入 checksum。
+- 广播使用有效标量索引 `x6=1`；移位使用 `x5=5`；`mbcast` 的数据/类型
+  寄存器分别为 `x5`/`x4`（`x4=0x48000020`）。
+- `mpack.ew.x`/`munpack.ew.x` 需要混合 packed/non-packed 类型，本批暂未
+  加入。
+
+全核结果（重建模型，`-O1` MEFreeList 变通）：
+
+| 测试 | 结果 |
+|---|---|
+| `build/ztt-sweep-mperm.elf` | `-C 20000`，RC 0，pc `0x80000ba0`（`pass_loop`），`instrCnt=6486`，host 222.0 s；checksum `0x972454d66da36275` |
+
+随后在同一模型上复跑 `ztt-smoke.elf`、`ztt-move-fields.elf` 和
+`ztt-sweep-int1d.elf`，均 RC 0、无 Difftest mismatch。
+
+## 5. 仍未完成
+
+- 累计读值自检覆盖 89 条（51 条整数 1D、8 条 move、30 条 M 目的寄存器
+  整数指令）。尚未进入该读值扫频的 49 条为：FP32 math/frint/scale 22 条、
+  管理指令 6 条、`mpack`/`munpack` 2 条、内存指令 10 条、Acc/2D 相关
+  9 条；其中部分已在既有短冒烟、访存、GEMM 或单元/集成测试中出现。
+  - 管理：`ame.acquire`、`ame.release`、`agettyp`、`asettyp`、`mgettyp`、
+    `msettyp`；
+  - FP32：`mfrint{m,n,p,z}.ew`，`mcos`/`mexp2`/`mlog2`/`mrec`/`mrsqrt`/
+    `msin`/`msqrt`/`mtanh`，以及 `mldexp*`、`mlog2sub*`、`msublog2*`、
+    `mrdexp*`；
+  - 内存：`{mls,mss}.{rm,1r,cm,st,tst}`；
+  - Acc/2D：`mmov.a.m`、`mmov.m.a`、`mzero.2d.acc` 及
+    `mmul{acc,accneg,atacc,ataccneg,btacc,btaccneg}.2d`。
 - 尚未加入全核关键异常、边界和状态转换的集中用例（非法/UN/越界索引、
   未持有所有权、错位访存、CSR 只读、MS 状态转换等）。
 - 当前 XSAI 的 Ztt 算术和 `ZttMem` 仍主要支持 int32，FP32 2D/访存尚未
