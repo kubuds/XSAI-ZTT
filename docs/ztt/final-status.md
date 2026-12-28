@@ -75,9 +75,11 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   AME_spike-derived checksums, and `ztt-move-fields.elf` covers all eight
   `mmove{8,16,32,64}.{m.x,x.m}` encodings.  All pass Difftest on the rebuilt
   model.  The first sweep exposed and fixed a `mmove*.m.x`/`mmove*.x.m` GPR
-  source-field ordering bug in `DecodeUnit` and `ZttExec`; the new
-  decode/exec tests and the existing int32 memory/GEMM full-core regressions
-  pass.  Details are in `docs/ztt/full-core-instruction-sweep.md`.
+  source-field ordering bug in `DecodeUnit` and `ZttExec`; it also now sets
+  CSR `amestype=int32` so the `.ew.x` scalar cases exercise supported rather
+  than unsupported type tuples.  The new decode/exec tests and the existing
+  int32 memory/GEMM full-core regressions pass.  Details are in
+  `docs/ztt/full-core-instruction-sweep.md`.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.

@@ -169,7 +169,7 @@ Core 0: Host time spent: 51,147ms
   `-C 12000`/`-C 40000`，约 109 s/391 s host time。
 - 新增 51 条整数 1D 算术/位运算/比较指令扫频、30 条 M 目的寄存器整数指令
   扫频和 8 条 debug move 字段测试，均在重建后的全核模型中通过；两个扫频
-  配置的 checksum 分别为 `0xa81260ae258b6883` 和 `0x972454d66da36275`。
+  配置的 checksum 分别为 `0x4ea80bee2ae5a12f` 和 `0x972454d66da36275`。
   第一批用例发现了 `mmove*.m.x`/`mmove*.x.m` 的源字段顺序错误并已修复，
   细节见 [full-core-instruction-sweep.md](full-core-instruction-sweep.md)。
 - Ztt store 能被 Ztt load 路径看到，但预热过的标量 L1D 行会保留旧值；

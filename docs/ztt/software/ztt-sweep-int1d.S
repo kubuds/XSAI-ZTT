@@ -5,6 +5,7 @@
 /* Self-check: final checksum against an AME_spike-derived constant.    */
 /* The sweep_sig store exists so the expected checksum can be recomputed */
 /* from an AME_spike --log-commits run of the signature-only variant.    */
+/* .ew.x scalar sources use CSR amestype, set to int32 before cases.    */
 /* Move setup/readback uses the v0.6 field order: field[19:15] is the    */
 /* data/M-source field and field[24:20] is the GPR position.             */
 .section .text
@@ -16,6 +17,7 @@ _start:
     csrw    mtvec, x14
     li      x28, 0x48000020          # int32 datatype
     .word   0xa490002b              # ame.acquire
+    .word   0xcc2e1073              # csrw amestype, x28 (int32 scalar type)
     .word   0xa23e00ab              # msettyp M1, x28
     .word   0xa23e012b              # msettyp M2, x28
 
@@ -1175,7 +1177,7 @@ _start:
     .word   0xa4a0002b              # ame.release
     lla     x14, sweep_sig
     sd      x12, 0(x14)
-    li      x14, 12110848649023154307          # AME_spike checksum
+    li      x14, 5667793248595583279          # AME_spike checksum
     bne     x12, x14, fail_loop
     lla     x14, tohost
     li      x15, 1

@@ -24,7 +24,11 @@
   - 生成器支持只输出 signature（不比较）的模式；先用 AME_spike
     `--log-commits` 运行 signature 版本，读取对 `sweep_sig` 的 store，
     再把期望 checksum 写回最终测试。本版期望 checksum 为
-    `0xa81260ae258b6883`。
+    `0x4ea80bee2ae5a12f`。
+  - `.ew.x` 的标量源类型来自 CSR `amestype`。初版扫频没有设置该 CSR，
+    标量 case 会按 unsupported datatype tuple 执行而不写回 M0；现在程序
+    开头通过 `csrw amestype, x28` 把标量类型设置为 int32，已重新生成并
+    重新确认 checksum。
 
 `ztt-sweep-int1d.S` 覆盖的指令族：
 
@@ -99,7 +103,7 @@ rebuilt `ZttDifftestConfig`/单核模型）：
 | 测试 | 结果 |
 |---|---|
 | `build/ztt-move-fields.elf` | `-C 8000`，RC 0，pc `0x800000c0`（`pass_loop`），`instrCnt=2090`，host 80.3 s |
-| `build/ztt-sweep-int1d.elf` | `-C 25000`，RC 0，pc `0x800010cc`（`pass_loop`），`instrCnt=8727`，host 232.1 s |
+| `build/ztt-sweep-int1d.elf` | `-C 25000`，RC 0，pc `0x800010d0`（`pass_loop`），`instrCnt=8722`，host 270.0 s；checksum `0x4ea80bee2ae5a12f` |
 | `build/ztt-high-read.elf` | `-C 8000`，RC 0，pc `0x80000038`；验证本次模型的 `-O1` 构建变通 |
 
 即：旧模型在早期未按规范字段编码的扫频上触发 `t2` 不匹配；本批按规范
