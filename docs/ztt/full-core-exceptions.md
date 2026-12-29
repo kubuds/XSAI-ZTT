@@ -10,7 +10,7 @@
 
 `docs/ztt/software/ztt-exceptions.S` 设置 `mtvec` 指向一个同步异常
 handler。handler 检查 `mcause` 和 `mepc`，把 `mepc` 加 4 后 `mret`，
-并在寄存器 x23 中累计 trap 次数；测试结束时要求恰好 10 次。
+并在寄存器 x23 中累计 trap 次数；测试结束时要求恰好 12 次。
 
 覆盖的 trap 和边界：
 
@@ -22,7 +22,8 @@ handler。handler 检查 `mcause` 和 `mepc`，把 `mepc` 加 4 后 `mret`，
 5. 持有所有权时 `csrrs`/`csrrc x7, amenlen, x1`，其中 rs1 字段为 x1、
    但 x1=0：按 CSR 写语义仍应非法；该用例验证了 CSRRS/CSRRC 字段语义修复；
 6. `csrrwi`/`csrrsi`/`csrrci` 写只读 `amenlen`（zimm 非零）：非法指令；
-7. `asettyp Acc4` 越界 Acc 索引：非法指令。
+7. `msettyp M16`/`msettyp M31`：M 索引 16 和 31 越界，均为非法指令；
+8. `asettyp Acc4` 越界 Acc 索引：非法指令。
 
 未触发 trap 的边界/状态检查：
 
@@ -37,11 +38,11 @@ handler。handler 检查 `mcause` 和 `mepc`，把 `mepc` 加 4 后 `mret`，
 
 | 测试 | 结果 |
 |---|---|
-| `build/ztt-exceptions.elf` | `-C 12000`，RC 0，pc `0x80000174`（`pass_loop`），`instrCnt=3699`，host 109.9 s；无 checksum，trap 次数和结果由分支自检 |
+| `build/ztt-exceptions.elf` | `-C 12000`，RC 0，pc `0x80000194`（`pass_loop`），`instrCnt=3638`，host 124.2 s；无 checksum，trap 次数和结果由分支自检 |
 
-含该用例在内，重建后 16 个全核用例全部 RC 0、无 Difftest mismatch：
-smoke、move、high-read、五个指令扫频、三个基础 int32 memory 用例、两个
-GEMM、管理、内存布局和本异常用例。
+含该用例在内，重建后 16 个全核用例均在 M=16 参考下全部 RC 0、无
+Difftest mismatch：smoke、move、high-read、五个指令扫频、三个基础 int32
+memory 用例、两个 GEMM、管理、内存布局和本异常用例。
 
 ## 3. 修复：FU 非法指令的 mtval
 
@@ -61,17 +62,17 @@ mtval different at pc = ..., right = 0x00000000a23e002b, wrong = 0x0000000000000
 
 ## 4. 已知限制和依赖
 
-- **M 寄存器配置不一致。** ZTT v0.6 将 `AME_NUM_M_REGS` 定义为实现参数，
+- **M 寄存器参数与参考。** ZTT v0.6 将 `AME_NUM_M_REGS` 定义为实现参数，
   合法值为 16 或 32（`state.adoc` §3.1.1、`parameters.adoc` §4.3）；为
-  16 时注册数字段 16–31 必须触发 Illegal Instruction，16/32 配置不保证
-  二进制兼容。XSAI 的 implementation-plan 和 `ZttParams.numM` 已选择 16，
-  符合草案；当前全核参考 AME_spike 的 `kNumMRegisters=32` 是参考配置
-  不匹配，而不是 XSAI 违反草案。对照实验确认：`msettyp M16` 在参考中
-  合法、在 XSAI 中触发非法指令。M16–M31 的等价全核对比需要一个
-  `kNumMRegisters=16` 的匹配参考；当前全核用例改用双方一致的 Acc4 越界，
-  并验证 M15/Acc3 合法边界；`ZttIndexBoundaryIntegrationTest` 在 ZttFU 级
-  单独覆盖了 XSAI 自己的 M16/Acc4 非法索引行为。把 XSAI 改为 32 个 M
-  寄存器属于实现参数变更，需另行决定。
+  16 时寄存器字段 16–31 必须触发 Illegal Instruction，16/32 配置不保证
+  二进制兼容。XSAI 的 implementation-plan 和 `ZttParams.numM` 已选择 16；
+  已从同一 AME_spike 源码构建 `kNumMRegisters=16` 的辅助参考
+  `~/ame-spike-m16/difftest/build/riscv64-spike-so`，原
+  `~/ame-spike/difftest/build/riscv64-spike-so` 仍为 32-M 参考。M16
+  （首个非法索引）、M31（5 位字段最大值）和 M15 合法边界均已在 16-M
+  参考下通过全核 Difftest，16 个常规全核用例也全部用该参考重跑通过；
+  原 32-M 参考只适用于 M0–M15 的比较。`ZttIndexBoundaryIntegrationTest`
+  继续在 ZttFU 级覆盖 M16/Acc4。
 - **错位 Ztt 访存异常的 mtval 路径缺失。** 参考模型把 Ztt load/store
   的错位地址写入 `mtval`，而 XSAI 的 Ztt FU 异常未把有效地址送入
   CSR 的 `memExceptionVAddr`；对照运行中参考为 `0x800001c1`、DUT 为

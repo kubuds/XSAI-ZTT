@@ -302,9 +302,8 @@ rebuilt `ZttDifftestConfig`/单核模型）：
   的长负载；仍需优先补：
   - 异常/边界用例见 [full-core-exceptions.md](full-core-exceptions.md)：
     已覆盖无所有权、`mstatus.MS` off、只读 CSR 的寄存器/立即数写形式、
-    Acc 越界、unsupported tuple 置 `amestatus.UN` 和合法 M15/Acc3 边界；
-    仍缺错位 Ztt 访存的 `mtval` 路径、M 索引越界（ZTT v0.6 的参数允许
-    M=16 或 32；实现选择 16，当前参考为 32）以及 owned 状态下清
+    M16/M31 与 Acc 越界、unsupported tuple 置 `amestatus.UN` 和合法
+    M15/Acc3 边界；仍缺错位 Ztt 访存的 `mtval` 路径以及 owned 状态下清
     `mstatus.MS` 的合法性规则；
   - 更大的单次负载：16 轮 int32 GEMM 的全核版本已通过（见
     [full-core-performance.md](full-core-performance.md)）；仍需

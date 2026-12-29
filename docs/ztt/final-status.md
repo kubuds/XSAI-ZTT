@@ -54,8 +54,8 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
 - `ZttIndexBoundaryIntegrationTest` checks at ZttFU level that M16 and Acc4
   management accesses raise illegal instruction in the 16-M/4-Acc baseline.
   The legal M15/Acc3 boundaries and Acc4 out-of-range case are also covered
-  by the full-core exception test; M16 full-core comparison remains blocked by
-  the 32-M reference configuration.
+  by the full-core exception test; M16/M31 out-of-range traps are now covered
+  there as well, using the 16-M reference.
 - Full-core Verilator build: `ZttDifftestConfig`, 1 core,
   `WITH_CHISELDB=0`, 1.4 GiB `SimTop.fir`, 2181 SystemVerilog files, 7827
   Verilator C++ files, and a 143 MiB `build/verilator-compile/emu`.  The final
@@ -117,17 +117,24 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   branches (no checksum).  All 138 Ztt instruction encodings now have at least
   one valid full-core readback/self-check case.
 - Full-core exception/boundary state test: `ztt-exceptions.elf` uses a
-  `mcause`/`mepc`-checking trap handler for ten expected illegal traps
+  `mcause`/`mepc`-checking trap handler for twelve expected illegal traps
   (unowned Ztt operation, unowned state-CSR read, MS-off capability-CSR read,
   read-only CSRRW, CSRRS/CSRRC with a non-zero rs1 field, CSRRWI/CSRRSI/
-  CSRRCI write forms, and Acc4 out of range), plus legal M15/Acc3 boundaries
-  and an unsupported-tuple UN check.
+  CSRRCI write forms, M16/M31 out of range, and Acc4 out of range), plus
+  legal M15/Acc3 boundaries and an unsupported-tuple UN check.
   It passes Difftest at `-C 12000` (self-checking branches, no checksum).  It
   found and fixed `mtval=0` for illegal instructions reported by an execution
   unit: NewCSR now falls back to the ROB trap instruction when
-  `TrapInstMod` does not have one.  All 16 full-core tests pass after this
-  fix.  Misaligned Ztt traps, M-index out-of-range and clearing `mstatus.MS`
-  while owned remain open, as detailed below.
+  `TrapInstMod` does not have one.  All 16 full-core tests also pass with the
+  16-M reference.  Misaligned Ztt traps and clearing `mstatus.MS` while owned
+  remain open, as detailed below.
+- M=16 reference alignment: ZTT v0.6 defines `AME_NUM_M_REGS` as an
+  implementation parameter with legal values 16 and 32; the project chooses
+  16.  An auxiliary AME_spike reference built with `kNumMRegisters=16`
+  (`~/ame-spike-m16/difftest/build/riscv64-spike-so`) is used for the M16/M31
+  full-core exception cases and for rerunning all 16 regular full-core tests.
+  The original `~/ame-spike` reference remains 32-M and is only equivalent for
+  M0-M15.
 - XSAI `ZttTFU` memory path test: `mss.1r` and `mls.1r` roundtrip through
   `ZttMemEngine` and, separately, through ExeUnit, to a `TLRAM`.
 - `ZttBackendElabTest` elaborates the complete XSAI Backend with `ZttCfg`.
@@ -173,8 +180,10 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   at about 100 cycles/s across the measured tests.
 - Full-core 16-iteration int32 GEMM: `ztt-gemm-i32-inline.elf` passes at
   `-C 180000`, pc `0x800000d8` (`pass_loop`), `instrCnt=58737`, IPC 0.326317,
-  host 1809.8 s (about 30.2 minutes).  1/4/16-iteration host times and resource
-  analysis are in [full-core-performance.md](full-core-performance.md).
+  host 1809.8 s (about 30.2 minutes).  It uses only M0-M3 and was run with
+  the earlier 32-M reference; the 16-M reference is equivalent for M0-M15.
+  1/4/16-iteration host times and resource analysis are in
+  [full-core-performance.md](full-core-performance.md).
 
 ## Remaining work and limits
 
@@ -196,21 +205,9 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   path; a full-core PMP/fault workload is still missing.  Ztt misaligned
   load/store traps are covered at module level only: the full-core Ztt FU
   exception path does not supply the effective address to `mtval`.
-- **Reference configuration mismatch.**  ZTT v0.6 defines `AME_NUM_M_REGS`
-  as an implementation parameter with legal values 16 and 32
-  (`state.adoc` §3.1.1; `parameters.adoc` §4.3).  With 16, register-specifier
-  fields 16-31 must raise Illegal Instruction; the two configurations are not
-  binary compatible.  XSAI's implementation plan and `ZttParams.numM` choose
-  16, which conforms to the draft; the deployed AME_spike reference uses 32.
-  This is a reference configuration mismatch, not an XSAI specification
-  violation.  A full-core comparison of M16-M31 therefore needs an auxiliary
-  reference rebuilt with `kNumMRegisters=16`; the exception test uses the
-  compatible Acc4 out-of-range and M15/Acc3 legal boundaries, while
-  `ZttIndexBoundaryIntegrationTest` covers XSAI's M16/Acc4 illegal-index
-  behavior at FU level.  Changing XSAI to 32 would be a separate
-  implementation-parameter decision.  The reference also supports a wider
-  datatype set (for example int64), so unsupported-tuple tests use a mixed
-  int32/fp32 tuple unsupported by both.
+- **Reference datatype range.**  AME_spike supports a wider datatype set
+  (for example int64) than the current XSAI 32-bit slice, so unsupported-tuple
+  tests use a mixed int32/fp32 tuple unsupported by both.
 - **Owned clear-MS transition.**  The reference traps a CSR write that clears
   `mstatus.MS` while AME ownership is held.  XSAI's ownership currently lives
   only inside ZttCore and is not visible to the CSR/mstatus write-permission

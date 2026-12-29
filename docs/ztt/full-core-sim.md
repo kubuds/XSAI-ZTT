@@ -106,7 +106,7 @@ cd ~/xsai-ztt
 export LD_LIBRARY_PATH=$HOME/tools/gcc13/lib:$HOME/.local/lib
 
 ./build/emu -i build/ztt-smoke.elf \
-  --diff=$HOME/ame-spike/difftest/build/riscv64-spike-so \
+  --diff=$HOME/ame-spike-m16/difftest/build/riscv64-spike-so \
   -C 5000 -b 0 -e 0
 ```
 
@@ -150,11 +150,6 @@ Core 0: Host time spent: 51,147ms
 - 全核 PMP/PMA、TLB 异常和访存异常路径仍主要依靠模块级测试，尚未
   在本次全核冒烟中逐项覆盖；Ztt 错位访存的 mtval 路径和“持有所有权时
   禁止清 mstatus.MS”的规则仍未接入；
-- ZTT v0.6 将 `AME_NUM_M_REGS` 定义为取值 16 或 32 的实现参数；本实现
-  （implementation-plan/`ZttParams`）选择 16，当前全核参考 AME_spike 使用
-  32，属于参考配置不匹配，导致 M16-M31 及 M 索引越界无法做等价 Difftest。
-  `ZttIndexBoundaryIntegrationTest` 已在 ZttFU 级覆盖 XSAI 的 M16/Acc4 非法
-  索引；全核 M 边界需构建 16 个 M 寄存器的匹配参考；
 - AME_spike 的 Ztt M/Acc 内部寄存器状态不在标准 `ref_state_t` 中；
   可选 `ref_ame_replay_state_*` 接口已实现，但尚未在真实全核 replay
   流程中使用；
@@ -198,17 +193,21 @@ FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有�
   一个有效的全核读值/自检用例；是否有一个单次串联全部指令的长负载仍属
   后续工作。
 - 新增 `ztt-exceptions.elf`，用检查 `mcause`/`mepc` 的 trap handler 覆盖
-  10 个预期非法 trap（无所有权 Ztt/状态 CSR、MS off、只读 CSR 的
-  CSRRW/CSRRS/CSRRC/立即数写形式、Acc4 越界），并检查 M15/Acc3 合法边界和
-  unsupported-tuple UN。它发现
+  12 个预期非法 trap（无所有权 Ztt/状态 CSR、MS off、只读 CSR 的
+  CSRRW/CSRRS/CSRRC/立即数写形式、M16/M31 越界、Acc4 越界），并检查
+  M15/Acc3 合法边界和 unsupported-tuple UN。它发现
   并修复了执行单元非法指令的 `mtval` 为 0 的问题（NewCSR 在
   `TrapInstMod` 无记录时回退到 ROB trap 指令）；重建后全部 16 个全核用例
-  通过。错位 Ztt 访存（mtval 路径缺失）、M 索引越界（草案允许 16/32，
-  实现选择 16 而当前参考为 32）和 owned 时清 MS 的合法性规则仍未覆盖，详见
-  [full-core-exceptions.md](full-core-exceptions.md)。
+  通过。错位 Ztt 访存（mtval 路径缺失）和 owned 时清 MS 的合法性规则仍
+  未覆盖，详见 [full-core-exceptions.md](full-core-exceptions.md)。
+- 已构建匹配的 16-M 辅助参考
+  `~/ame-spike-m16/difftest/build/riscv64-spike-so`：M16/M31 越界、M15
+  合法边界和全部 16 个常规全核用例都在该参考下通过；原 `~/ame-spike`
+  仍为 32-M，只等价于 M0-M15。
 - 16 轮 int32 4x4 GEMM 已在全核模型上通过：`-C 180000`，RC 0，pc
   `0x800000d8`（`pass_loop`），`instrCnt=58737`，host 1809.8 s（约 30.2
-  分钟）；吞吐、硬件条件和最小资源评估见
+  分钟）；它只使用 M0-M3，结果来自旧 32-M 参考（对 M0-M15 等价）。
+  吞吐、硬件条件和最小资源评估见
   [full-core-performance.md](full-core-performance.md)。
 - Ztt store 能被 Ztt load 路径看到，但预热过的标量 L1D 行会保留旧值；
   `ztt-mem-store-i32-scalar.S` 是未做 cache maintenance 的失败控制用例。

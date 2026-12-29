@@ -14,7 +14,8 @@
  *   5. CSRRS/CSRRC write attempt to amenlen with rs1
  *      field non-zero but X[rs1] == 0                   -> illegal (2)
  *   6. CSRRWI/CSRRSI/CSRRCI write attempts to amenlen  -> illegal (2)
- *   7. Out-of-range Acc index (Acc4)                    -> illegal (2)
+ *   7. Out-of-range M indices (M16, M31)                -> illegal (2)
+ *   8. Out-of-range Acc index (Acc4)                    -> illegal (2)
  * Then, without a trap, a mismatched madd.ew datatype tuple sets
  * amestatus.UN, leaves the destination unchanged, and clearing amestatus
  * clears UN.
@@ -109,9 +110,17 @@ _start:
 .Ltrap_ro_csrrci:
     .word   0xcc00f3f3              # csrrci x7, amenlen, 1
 
-    # 7. Out-of-range Acc index (Acc4).  The deployed AME_spike reference
-    # has 32 M registers while this XSAI baseline has 16, so M-index OOB
-    # cannot be compared against that reference; Acc4 is out of range in both.
+    # 7. Out-of-range M indices: first and last fields with the MSB set.
+    lla     x24, .Ltrap_m16
+    li      x25, 2
+.Ltrap_m16:
+    .word   0xa23e082b              # msettyp M16, x28
+    lla     x24, .Ltrap_m31
+    li      x25, 2
+.Ltrap_m31:
+    .word   0xa23e0fab              # msettyp M31, x28
+
+    # 8. Out-of-range Acc index (Acc4).
     lla     x24, .Ltrap_oob
     li      x25, 2
 .Ltrap_oob:
@@ -135,7 +144,7 @@ _start:
     li      x8, 0
     bne     x7, x8, fail_loop
 
-    li      x8, 10
+    li      x8, 12
     bne     x23, x8, fail_loop
 
     .word   0xa4a0002b              # ame.release

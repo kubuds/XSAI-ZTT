@@ -10,7 +10,7 @@ XSAI 实现只支持 int32 类型化访存和 2D 算术，FP32 sgemm/OpenBLAS/ll
 ## 1. 运行环境与已知构建变通
 
 - 模型：`ZttDifftestConfig`，`NUM_CORES=1`，`WITH_CHISELDB=0`。
-- 运行：`./build/emu -i <elf> --diff=$HOME/ame-spike/difftest/build/riscv64-spike-so -C <cycles> -b 0 -e 0`。
+- 运行：`./build/emu -i <elf> --diff=$HOME/ame-spike-m16/difftest/build/riscv64-spike-so -C <cycles> -b 0 -e 0`。
 - 当前 `build/emu` 中有一个生成对象用下面的 `-O1` 变通编译，其余对象仍为
   `-O2`。详细问题与证据见第 4 节。
 - 测试源码以 `.S` 内联 Ztt 编码，不需要 C 函数调用或主机 FPU；链接脚本为
@@ -24,7 +24,9 @@ $RISCV_GCC -nostdlib -static -no-pie -march=rv64imafd -mabi=lp64d \
 
 `tohost` 写操作不会终止 Verilator 模型；这些自检程序通过到达
 `pass_loop` 且没有 Difftest abort 来判定通过。仅看退出码不够，因此下表的
-`pc` 和 `instrCnt` 是从运行日志中核对的结果。
+`pc` 和 `instrCnt` 是从运行日志中核对的结果。本文件历史结果使用的是 32-M
+AME_spike 参考；表内用例只使用 M0–M15，和当前 16-M 参考等价。当前
+`ZttDifftestConfig` 回归使用 `~/ame-spike-m16` 参考。
 
 ## 2. 通过的用例
 
@@ -134,10 +136,9 @@ RAT 内容矛盾；将该生成对象改为 `-O1` 或 `-O0` 编译后同一程�
   [full-core-exceptions.md](full-core-exceptions.md) 和
   [full-core-performance.md](full-core-performance.md)。
 - 尚未完成全核 PMP/PMA fault、异常注入；Ztt 错位访存的 `mtval` 路径、
-  owned 状态清 `mstatus.MS` 规则仍未闭合。M 索引越界方面，ZTT v0.6 的
-  `AME_NUM_M_REGS` 允许 16 或 32，本实现选择 16，当前参考为 32，需构建
-  匹配的 16-M 参考才能做 M16-M31 的等价全核比较。现有 PMP/DTLB/异常覆盖
-  主要是模块/引擎/ExeUnit 级测试。
+  owned 状态清 `mstatus.MS` 规则仍未闭合。M 索引边界已用 16-M 辅助参考
+  补齐（M16/M31 越界、M15 合法）；现有 PMP/DTLB/异常覆盖主要是模块/
+  引擎/ExeUnit 级测试。
 - 需要用户/项目决定是否投入实现：（a）Ztt 内存与 L1D 的一致性接入；
   （b）XSAI 的 FP32 类型化访存和 FP32 2D 算术；（c）是否有可用的 FPGA/
-  更高速全核仿真资源；（d）是否继续构建与实现的 M=16 匹配参考。
+  更高速全核仿真资源。

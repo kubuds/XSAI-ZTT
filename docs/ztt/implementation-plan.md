@@ -16,6 +16,8 @@
     32 (`state.adoc` §3.1.1, `parameters.adoc` §4.3); with 16, fields 16-31
     must raise Illegal Instruction.  This first-slice choice of 16 is
     therefore legal and is the value any Difftest reference must match.
+    A matching auxiliary reference is built at `~/ame-spike-m16` with
+    `kNumMRegisters=16`.
   - Supported datatypes initially: signed/unsigned 32-bit integer and
     FP32.  Unsupported tuples follow the common contract: set
     `amestatus.UN`, leave destinations unchanged, and do not trap.
