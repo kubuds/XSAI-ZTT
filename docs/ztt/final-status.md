@@ -196,17 +196,21 @@ with Spike-vs-RTL Difftest enabled.  Remaining limits are listed at the end.
   path; a full-core PMP/fault workload is still missing.  Ztt misaligned
   load/store traps are covered at module level only: the full-core Ztt FU
   exception path does not supply the effective address to `mtval`.
-- **Reference configuration mismatch.**  The deployed AME_spike Difftest
-  reference has `kNumMRegisters=32`, while XSAI's baseline has `numM=16`.
-  A full-core comparison therefore cannot cover M16-M31 or M-index
-  out-of-range; the exception test uses the compatible Acc4 out-of-range and
-  M15/Acc3 legal boundaries, while `ZttIndexBoundaryIntegrationTest` covers
-  XSAI's M16/Acc4 illegal-index behavior at FU level.  Complete M-boundary
-  validation needs a matching
-  reference rebuilt with 16 M registers, or an explicit decision to configure
-  XSAI with 32 M registers.  The reference also supports a wider datatype set
-  (for example int64), so unsupported-tuple tests use a mixed int32/fp32 tuple
-  unsupported by both.
+- **Reference configuration mismatch.**  ZTT v0.6 defines `AME_NUM_M_REGS`
+  as an implementation parameter with legal values 16 and 32
+  (`state.adoc` §3.1.1; `parameters.adoc` §4.3).  With 16, register-specifier
+  fields 16-31 must raise Illegal Instruction; the two configurations are not
+  binary compatible.  XSAI's implementation plan and `ZttParams.numM` choose
+  16, which conforms to the draft; the deployed AME_spike reference uses 32.
+  This is a reference configuration mismatch, not an XSAI specification
+  violation.  A full-core comparison of M16-M31 therefore needs an auxiliary
+  reference rebuilt with `kNumMRegisters=16`; the exception test uses the
+  compatible Acc4 out-of-range and M15/Acc3 legal boundaries, while
+  `ZttIndexBoundaryIntegrationTest` covers XSAI's M16/Acc4 illegal-index
+  behavior at FU level.  Changing XSAI to 32 would be a separate
+  implementation-parameter decision.  The reference also supports a wider
+  datatype set (for example int64), so unsupported-tuple tests use a mixed
+  int32/fp32 tuple unsupported by both.
 - **Owned clear-MS transition.**  The reference traps a CSR write that clears
   `mstatus.MS` while AME ownership is held.  XSAI's ownership currently lives
   only inside ZttCore and is not visible to the CSR/mstatus write-permission

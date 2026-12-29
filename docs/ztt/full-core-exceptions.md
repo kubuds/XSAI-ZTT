@@ -61,14 +61,17 @@ mtval different at pc = ..., right = 0x00000000a23e002b, wrong = 0x0000000000000
 
 ## 4. 已知限制和依赖
 
-- **M 寄存器配置不一致。** 当前全核参考 AME_spike 的
-  `kNumMRegisters=32`，而 XSAI 基线 `ZttParams.numM=16`。对照实验确认：
-  `msettyp M16` 在参考中合法、在 XSAI 中触发非法指令；因此 M16–M31
-  以及 M 索引越界无法做等价全核对比。当前全核用例改用双方一致的 Acc4
-  越界，并验证 M15/Acc3 合法边界；`ZttIndexBoundaryIntegrationTest`
-  在 ZttFU 级单独覆盖了 XSAI 自己的 M16/Acc4 非法索引行为。若要完整
-  验证 M 边界，最小条件是重建 `kNumMRegisters=16` 的匹配参考，或确认
-  把 XSAI 配置改为 32 个 M 寄存器。
+- **M 寄存器配置不一致。** ZTT v0.6 将 `AME_NUM_M_REGS` 定义为实现参数，
+  合法值为 16 或 32（`state.adoc` §3.1.1、`parameters.adoc` §4.3）；为
+  16 时注册数字段 16–31 必须触发 Illegal Instruction，16/32 配置不保证
+  二进制兼容。XSAI 的 implementation-plan 和 `ZttParams.numM` 已选择 16，
+  符合草案；当前全核参考 AME_spike 的 `kNumMRegisters=32` 是参考配置
+  不匹配，而不是 XSAI 违反草案。对照实验确认：`msettyp M16` 在参考中
+  合法、在 XSAI 中触发非法指令。M16–M31 的等价全核对比需要一个
+  `kNumMRegisters=16` 的匹配参考；当前全核用例改用双方一致的 Acc4 越界，
+  并验证 M15/Acc3 合法边界；`ZttIndexBoundaryIntegrationTest` 在 ZttFU 级
+  单独覆盖了 XSAI 自己的 M16/Acc4 非法索引行为。把 XSAI 改为 32 个 M
+  寄存器属于实现参数变更，需另行决定。
 - **错位 Ztt 访存异常的 mtval 路径缺失。** 参考模型把 Ztt load/store
   的错位地址写入 `mtval`，而 XSAI 的 Ztt FU 异常未把有效地址送入
   CSR 的 `memExceptionVAddr`；对照运行中参考为 `0x800001c1`、DUT 为

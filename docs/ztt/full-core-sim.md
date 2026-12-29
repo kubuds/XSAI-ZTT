@@ -150,10 +150,11 @@ Core 0: Host time spent: 51,147ms
 - 全核 PMP/PMA、TLB 异常和访存异常路径仍主要依靠模块级测试，尚未
   在本次全核冒烟中逐项覆盖；Ztt 错位访存的 mtval 路径和“持有所有权时
   禁止清 mstatus.MS”的规则仍未接入；
-- 当前全核参考 AME_spike 使用 32 个 M 寄存器，而 XSAI 基线为 16，导致
-  M16-M31 及 M 索引越界无法做等价 Difftest；`ZttIndexBoundaryIntegrationTest`
-  已在 ZttFU 级覆盖 XSAI 的 M16/Acc4 非法索引，但全核等价仍需对参考或
-  XSAI 配置做一次明确对齐；
+- ZTT v0.6 将 `AME_NUM_M_REGS` 定义为取值 16 或 32 的实现参数；本实现
+  （implementation-plan/`ZttParams`）选择 16，当前全核参考 AME_spike 使用
+  32，属于参考配置不匹配，导致 M16-M31 及 M 索引越界无法做等价 Difftest。
+  `ZttIndexBoundaryIntegrationTest` 已在 ZttFU 级覆盖 XSAI 的 M16/Acc4 非法
+  索引；全核 M 边界需构建 16 个 M 寄存器的匹配参考；
 - AME_spike 的 Ztt M/Acc 内部寄存器状态不在标准 `ref_state_t` 中；
   可选 `ref_ame_replay_state_*` 接口已实现，但尚未在真实全核 replay
   流程中使用；
@@ -202,8 +203,8 @@ FP32 frint/scale 指令扫频、FP32 trans/derived 特值扫频、管理/所有�
   unsupported-tuple UN。它发现
   并修复了执行单元非法指令的 `mtval` 为 0 的问题（NewCSR 在
   `TrapInstMod` 无记录时回退到 ROB trap 指令）；重建后全部 16 个全核用例
-  通过。错位 Ztt 访存（mtval 路径缺失）、M 索引越界（参考为 32 个 M
-  寄存器而 XSAI 为 16）和 owned 时清 MS 的合法性规则仍未覆盖，详见
+  通过。错位 Ztt 访存（mtval 路径缺失）、M 索引越界（草案允许 16/32，
+  实现选择 16 而当前参考为 32）和 owned 时清 MS 的合法性规则仍未覆盖，详见
   [full-core-exceptions.md](full-core-exceptions.md)。
 - 16 轮 int32 4x4 GEMM 已在全核模型上通过：`-C 180000`，RC 0，pc
   `0x800000d8`（`pass_loop`），`instrCnt=58737`，host 1809.8 s（约 30.2

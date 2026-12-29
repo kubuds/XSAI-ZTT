@@ -134,8 +134,10 @@ RAT 内容矛盾；将该生成对象改为 `-O1` 或 `-O0` 编译后同一程�
   [full-core-exceptions.md](full-core-exceptions.md) 和
   [full-core-performance.md](full-core-performance.md)。
 - 尚未完成全核 PMP/PMA fault、异常注入；Ztt 错位访存的 `mtval` 路径、
-  owned 状态清 `mstatus.MS` 规则和 M 索引越界（参考配置为 32 个 M 寄存器）
-  仍未闭合。现有 PMP/DTLB/异常覆盖主要是模块/引擎/ExeUnit 级测试。
+  owned 状态清 `mstatus.MS` 规则仍未闭合。M 索引越界方面，ZTT v0.6 的
+  `AME_NUM_M_REGS` 允许 16 或 32，本实现选择 16，当前参考为 32，需构建
+  匹配的 16-M 参考才能做 M16-M31 的等价全核比较。现有 PMP/DTLB/异常覆盖
+  主要是模块/引擎/ExeUnit 级测试。
 - 需要用户/项目决定是否投入实现：（a）Ztt 内存与 L1D 的一致性接入；
   （b）XSAI 的 FP32 类型化访存和 FP32 2D 算术；（c）是否有可用的 FPGA/
-  更高速全核仿真资源；（d）参考模型与 XSAI 的 M 寄存器数量对齐。
+  更高速全核仿真资源；（d）是否继续构建与实现的 M=16 匹配参考。

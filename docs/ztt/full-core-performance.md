@@ -12,9 +12,10 @@
   完成 16 轮 int32 4x4 GEMM 的全核 Difftest；该单线程仿真约为
   **100 cycles/s**，16 轮 GEMM 在 `-C 180000` 下耗时约 **30.2 分钟**。
 - 现有主机足以满足当前 1 核、短负载的验证需求，**无需追加计算资源**。
-- 尚未闭合的是参考配置和异常路径：当前 AME_spike 参考为 32 个 M 寄存器，
-  XSAI 基线为 16；另有 Ztt 错位访存 `mtval` 和 owned 状态清 MS 规则尚未
-  接入。这两类问题需要代码/参考构建，而不是更多 CPU。
+- 尚未闭合的是参考配置和异常路径：ZTT v0.6 将 `AME_NUM_M_REGS` 定义为
+  16 或 32 的实现参数；本实现选择 16，当前 AME_spike 参考为 32（配置
+  不匹配），另有 Ztt 错位访存 `mtval` 和 owned 状态清 MS 规则尚未接入。
+  这两类问题需要代码/参考构建，而不是更多 CPU。
 - 若要运行 OpenBLAS/llama.cpp、内核或更长的真实软件负载，当前约
   100 cycles/s 的速度不够：1e8 个周期约需 11.6 天，1e9 个周期约需
   116 天。此时最小可行方向是 FPGA/硬件仿真器或更快的周期级仿真器；
@@ -62,11 +63,13 @@
 1. **当前 1 核验证：使用现有主机即可。** 当前主机、磁盘和内存满足全部
    已有回归及 16 轮 GEMM；不需要 GPU、FPGA 或额外节点。若需压缩并行
    回归时间，可使用更多 CPU 核；单次回归仍受单线程仿真速度限制。
-2. **M 边界一致性（软件依赖，不是硬件资源）：** 需要与 XSAI 目标配置
-   一致的参考模型。当前 AME_spike 的 `kNumMRegisters=32`，XSAI 基线
-   `ZttParams.numM=16`；请确认是重建 `kNumMRegisters=16` 的参考，还是
-   把 XSAI 配置改为 32 个 M 寄存器。未对齐前，M16-M31 和 M 索引越界
-   只能做单元级验证（`ZttIndexBoundaryIntegrationTest`）。
+2. **M 边界一致性（软件依赖，不是硬件资源）：** ZTT v0.6 规定
+   `AME_NUM_M_REGS` 是实现参数，合法值为 16 或 32（`state.adoc` §3.1.1、
+   `parameters.adoc` §4.3）；16 时 M16-M31 必须非法，两种配置不保证
+   二进制兼容。XSAI 的 implementation-plan 和 `ZttParams.numM` 已选择 16，
+   当前 AME_spike 的 `kNumMRegisters=32` 是参考配置不匹配。需要构建一个
+   `kNumMRegisters=16` 的匹配参考来覆盖 M16-M31 和 M 索引越界；未对齐前
+   这些只能在单元级验证（`ZttIndexBoundaryIntegrationTest`）。
 3. **更大规模真实软件负载（硬件/仿真器资源）：** 若要在 RTL 全核上运行
    内核、OpenBLAS 或 llama.cpp，建议提供 FPGA/硬件仿真器，或一个比当前
    `emu` 快至少两个数量级的周期级仿真器；否则应把这些负载放到
